@@ -155,7 +155,9 @@ fun ValidacionEntradaView(
         }
     }
 
-    val faenaLista = faena?.let { it.activa && it.latitud != null && it.longitud != null } == true
+    val faenaLista = faena?.let {
+        (esSalida || it.activa) && it.latitud != null && it.longitud != null
+    } == true
     val puedeEntrar = ReglasEntrada.habilitada(
         bluetoothListo, balizaDemo, resultadoGps?.valido == true, faenaLista
     )

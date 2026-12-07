@@ -35,7 +35,8 @@ import java.util.Locale
 @Composable
 fun AsistenciaOperarioView(
     viewModel: AsistenciaViewModel,
-    faena: Faena?
+    faena: Faena?,
+    faenaSalida: Faena? = faena
 ) {
 
     val estado by viewModel.uiState.collectAsState()
@@ -165,10 +166,21 @@ fun AsistenciaOperarioView(
                 }
 
                 if (jornadaIniciada) {
-                    Button(
-                        onClick = { viewModel.registrarMarcacion(tipoEsperado = "SALIDA") },
-                        enabled = !estado.cargando
-                    ) { Text("Registrar salida") }
+                    key(ultimaAsistencia?.id, faenaSalida) {
+                        ValidacionEntradaView(
+                            faena = faenaSalida,
+                            tipoMarcacion = "SALIDA",
+                            ocupado = estado.cargando,
+                            onValidada = { bluetoothSimulado ->
+                                viewModel.registrarMarcacion(
+                                    marcacionValidada = true,
+                                    tipoEsperado = "SALIDA",
+                                    faenaValidadaId = faenaSalida?.id,
+                                    bluetoothSimulado = bluetoothSimulado
+                                )
+                            }
+                        )
+                    }
                 } else {
                     key(ultimaAsistencia?.id, faena) {
                         ValidacionEntradaView(

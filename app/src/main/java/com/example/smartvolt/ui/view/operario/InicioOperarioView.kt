@@ -21,6 +21,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -38,6 +42,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.smartvolt.datos.local.AppDataBase
 import com.example.smartvolt.datos.remoto.SincronizacionAsistencia
 import com.example.smartvolt.datos.repositorio.AsistenciaRepositorio
+import com.example.smartvolt.ui.components.AccesoInicio
+import com.example.smartvolt.ui.components.AccesosInicio
 import com.example.smartvolt.modelo.Faena
 import com.example.smartvolt.modelo.Usuario
 import com.example.smartvolt.ui.components.BienvenidaInicio
@@ -78,6 +84,34 @@ fun InicioOperarioView(
         key = usuario.id,
         factory = factory
     )
+    val estadoAsistencia by asistenciaViewModel.uiState.collectAsState()
+
+    var faenaDeEntrada by remember(usuario.id) {
+        mutableStateOf<Faena?>(null)
+    }
+
+    LaunchedEffect(
+        usuario.id,
+        estadoAsistencia.ultimaAsistencia?.id,
+        estadoAsistencia.ultimaAsistencia?.asignacionId,
+        estadoAsistencia.ultimaAsistencia?.tipo
+    ) {
+        val ultima = estadoAsistencia.ultimaAsistencia
+        faenaDeEntrada = null
+        if (ultima?.tipo == "ENTRADA") {
+            try {
+                val asignacion = baseDatos.asistenciaDAO()
+                    .obtenerAsignacionParaSalida(ultima.asignacionId, usuario.id)
+                faenaDeEntrada = asignacion?.let {
+                    baseDatos.faenaDAO().obtenerFaena(it.faenaId)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                faenaDeEntrada = null
+            }
+        }
+    }
 
     var faenaAsignada by remember(usuario.id) {
         mutableStateOf<Faena?>(null)
@@ -141,7 +175,8 @@ fun InicioOperarioView(
 
                 1 -> AsistenciaOperarioView(
                     viewModel = asistenciaViewModel,
-                    faena = faenaAsignada
+                    faena = faenaAsignada,
+                    faenaSalida = faenaDeEntrada
                 )
 
                 2 -> HistorialOperarioView(
@@ -331,96 +366,24 @@ private fun ContenidoInicioOperario(
             }
         }
 
-        // Accesos rápidos
-        Column(
-            verticalArrangement = Arrangement.spacedBy(11.dp)
-        ) {
-            Text(
-                text = "Accesos rápidos",
-                style = MaterialTheme.typography.titleLarge,
-                color = BosqueProfundo,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
-                text = "Accede directamente a las herramientas de tu jornada.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextoSecundario
-            )
-
-            val accesos = listOf(
-                Triple("Control de asistencia", "Registra tu entrada y salida", 1),
-                Triple("Historial de jornadas", "Consulta tus registros anteriores", 2),
-                Triple("Mi perfil", "Revisa tu información personal", 3)
-            )
-
-            accesos.forEach { (titulo, descripcion, indice) ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            onCambiarSeccion(indice)
-                        },
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Color.White
-                    ),
-                    elevation = CardDefaults.cardElevation(
-                        defaultElevation = 1.dp
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(17.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            color = SuperficieSuave,
-                            shape = RoundedCornerShape(13.dp)
-                        ) {
-                            Text(
-                                text = when (indice) {
-                                    1 -> "01"
-                                    2 -> "02"
-                                    else -> "03"
-                                },
-                                modifier = Modifier.padding(12.dp),
-                                color = VerdePrincipal,
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(14.dp))
-
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = titulo,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = BosqueProfundo,
-                                fontWeight = FontWeight.SemiBold
-                            )
-
-                            Text(
-                                text = descripcion,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextoSecundario
-                            )
-                        }
-
-                        Text(
-                            text = "›",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = VerdePrincipal
-                        )
-                    }
-                }
-            }
-        }
+        AccesosInicio(
+            accesos = listOf(
+                AccesoInicio(
+                    "Control de asistencia",
+                    "Registra tu entrada y salida",
+                    Icons.Filled.CheckCircle,
+                    1
+                ),
+                AccesoInicio(
+                    "Historial de jornadas",
+                    "Consulta tus registros anteriores",
+                    Icons.AutoMirrored.Filled.Assignment,
+                    2
+                ),
+                AccesoInicio("Mi perfil", "Revisa tu información personal", Icons.Filled.Person, 3)
+            ),
+            onCambiarSeccion = onCambiarSeccion
+        )
     }
 }
 

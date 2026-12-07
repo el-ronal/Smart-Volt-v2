@@ -250,8 +250,12 @@ interface AsistenciaDAO {
         check(ultima == null || fechaHora >= ultima.fechaHora) {
             "Revisa la fecha y hora del teléfono antes de marcar."
         }
-        if (tipo == "ENTRADA") {
-            check(marcacionValidada) { "Verifica Bluetooth y GPS antes de registrar la entrada." }
+        check(marcacionValidada) {
+            if (tipo == "ENTRADA") {
+                "Verifica Bluetooth y GPS antes de registrar la entrada."
+            } else {
+                "Verifica Bluetooth y GPS antes de registrar la salida."
+            }
         }
 
         val asignacion = if (tipo == "ENTRADA") {
@@ -261,7 +265,7 @@ interface AsistenciaDAO {
                 "La faena de entrada no está disponible. Solicita una justificación en Historial."
             }
         }
-        check(tipo == "SALIDA" || asignacion.faenaId == faenaValidadaId) {
+        check(asignacion.faenaId == faenaValidadaId) {
             "La faena de la marcación cambió. Vuelve a verificar la ubicación."
         }
         val asistencia = Asistencia(
