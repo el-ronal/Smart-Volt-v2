@@ -1,9 +1,20 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 
     alias(libs.plugins.ksp) // agregar
     alias(libs.plugins.room) // aplicar aquí el alias del plugin
+}
+
+val apiConfigurada = providers.gradleProperty("smartVoltApiUrl").orNull?.trim()?.trimEnd('/')?.let { url ->
+    URI(url).also {
+        require(
+            it.host != null && it.userInfo == null && it.query == null && it.fragment == null &&
+                    (it.scheme == "https" || it.scheme == "http" && it.host in listOf("10.0.2.2", "127.0.0.1"))
+        ) { "smartVoltApiUrl debe usar HTTPS o una dirección HTTP local del emulador." }
+    }
 }
 
 android {
@@ -24,9 +35,15 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        val apiRelease = apiConfigurada?.takeIf { it.scheme == "https" }?.toASCIIString()
+        buildConfigField("String", "ASISTENCIA_API_URL", "\"${apiRelease?.plus("/") ?: ""}\"")
     }
 
     buildTypes {
+        debug {
+            val apiDebug = apiConfigurada?.toASCIIString() ?: "http://10.0.2.2:8080"
+            buildConfigField("String", "ASISTENCIA_API_URL", "\"$apiDebug/\"")
+        }
         release {
             optimization {
                 enable = true
@@ -40,11 +57,17 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
 
 dependencies {
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp)
+    implementation(libs.gson)
+    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx) // Soporte para Corrutinas y Flow con Room
     ksp(libs.room.compiler)       // Procesador de anotaciones usando KSP

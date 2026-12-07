@@ -4,7 +4,7 @@ package com.example.smartvolt.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.smartvolt.datos.repositorio.UsuarioRepositorio
-import com.example.smartvolt.datos.seguridad.GestorContrasenas
+import com.example.smartvolt.datos.remoto.ErrorDirectorio
 import com.example.smartvolt.modelo.Usuario
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -158,15 +158,10 @@ class UsuarioViewModel(
                     }
                 }
 
-                // Generar hash seguro de la contraseña.
-                val contrasenaHash = GestorContrasenas.generarHash(
-                    contrasena
-                )
-
                 // Construir nuevo usuario.
                 val nuevoUsuario = Usuario(
                     id = idLimpio,
-                    contrasenaHash = contrasenaHash,
+                    contrasenaHash = "",
                     nombreCompleto = nombreLimpio,
                     cargo = cargoLimpio,
                     rol = rolLimpio,
@@ -179,7 +174,12 @@ class UsuarioViewModel(
                     faenaId = null
                 )
 
-                repositorio.crearUsuario(nuevoUsuario)
+                if (!repositorio.crearUsuario(nuevoUsuario, contrasena)) {
+                    _uiState.value = _uiState.value.copy(
+                        mensajeError = "Ya existe un usuario con ese ID."
+                    )
+                    return@launch
+                }
 
                 _uiState.value = _uiState.value.copy(
                     mensaje = "Usuario creado correctamente.",

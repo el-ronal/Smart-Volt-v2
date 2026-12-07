@@ -6,7 +6,10 @@ import com.example.smartvolt.ui.theme.VerdePrincipal
 import com.example.smartvolt.ui.theme.TextoHeaderSubtle
 import com.example.smartvolt.ui.theme.BosqueProfundo
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
@@ -32,6 +35,12 @@ private fun obtenerIcono(etiqueta: String): ImageVector {
         "inicio", "panel" -> Icons.Filled.Home
 
         "asistencia", "marcar" -> Icons.Filled.CheckCircle
+
+        "solicitudes" -> Icons.AutoMirrored.Filled.Assignment
+
+        "historial" -> Icons.Filled.DateRange
+
+        "reportes" -> Icons.Filled.Assessment
 
         "usuarios", "equipo", "personal" -> Icons.Filled.People
 

@@ -2,6 +2,7 @@ package com.example.smartvolt.ui.view.operario
 
 import android.Manifest
 import android.bluetooth.BluetoothAdapter
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -49,20 +50,26 @@ import com.example.smartvolt.ui.theme.TextoSecundario
 import com.example.smartvolt.ui.theme.VerdePrincipal
 import kotlinx.coroutines.launch
 
-/** Solo la ENTRADA necesita Bluetooth encendido, baliza DEMO y GPS real. */
+/** Comparte la comprobación Bluetooth y GPS de ambas marcaciones. */
 @Composable
 fun ValidacionEntradaView(
     faena: Faena?,
+    tipoMarcacion: String,
     ocupado: Boolean,
-    onValidada: () -> Unit
+    onValidada: (bluetoothSimulado: Boolean) -> Unit
 ) {
+    val esSalida = tipoMarcacion == "SALIDA"
+    val accion = if (esSalida) "salida" else "entrada"
     val context = LocalContext.current
     val cicloVida = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val bluetooth = remember(context) { BluetoothDemo(context) }
     val gps = remember(context) { ValidacionGps(context) }
 
-    var bluetoothEncendido by remember { mutableStateOf(bluetooth.estaEncendido()) }
+    val tieneBluetooth = remember(bluetooth) { bluetooth.tieneAdaptador() }
+    var simularBluetooth by remember(bluetooth) { mutableStateOf(false) }
+    var bluetoothEncendido by remember(bluetooth) { mutableStateOf(bluetooth.estaEncendido()) }
+    val bluetoothListo = bluetoothEncendido || simularBluetooth
     var balizaDemo by remember { mutableStateOf(false) }
     var resultadoGps by remember(faena?.id, faena?.latitud, faena?.longitud) {
         mutableStateOf<ResultadoGps?>(null)
@@ -75,7 +82,7 @@ fun ValidacionEntradaView(
         val observador = LifecycleEventObserver { _, evento ->
             if (evento == Lifecycle.Event.ON_RESUME) {
                 bluetoothEncendido = bluetooth.estaEncendido()
-                if (!bluetoothEncendido) balizaDemo = false
+                if (!bluetoothEncendido && !simularBluetooth) balizaDemo = false
             }
         }
         cicloVida.lifecycle.addObserver(observador)
@@ -113,6 +120,16 @@ fun ValidacionEntradaView(
         resultadoGps = null // La ubicación debe comprobarse nuevamente al volver.
     }
 
+    val abrirAjustesGps: () -> Unit = {
+        try {
+            ajustesGps.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+        } catch (_: ActivityNotFoundException) {
+            aviso = "Abre los ajustes de ubicación desde el dispositivo."
+        } catch (_: SecurityException) {
+            aviso = "Abre los ajustes de ubicación desde el dispositivo."
+        }
+    }
+
     val comprobarGps: () -> Unit = {
         scope.launch {
             verificando = true
@@ -132,7 +149,7 @@ fun ValidacionEntradaView(
             aviso = "Concede ubicación precisa, no solo aproximada."
         } else if (!gps.estaEncendido()) {
             aviso = "Activa la ubicación del teléfono y vuelve a comprobar GPS."
-            ajustesGps.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            abrirAjustesGps()
         } else {
             comprobarGps()
         }
@@ -140,32 +157,38 @@ fun ValidacionEntradaView(
 
     val faenaLista = faena?.let { it.activa && it.latitud != null && it.longitud != null } == true
     val puedeEntrar = ReglasEntrada.habilitada(
-        bluetoothEncendido, balizaDemo, resultadoGps?.valido == true, faenaLista
+        bluetoothListo, balizaDemo, resultadoGps?.valido == true, faenaLista
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            "Validaciones de entrada",
+            "Validaciones de $accion",
             color = TextoPrincipal,
             style = MaterialTheme.typography.titleMedium
         )
 
-        // El teléfono debe tener Bluetooth realmente encendido.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("Bluetooth", color = TextoPrincipal)
-            EstadoVerificacion(if (bluetoothEncendido) "ACTIVO" else "PENDIENTE", bluetoothEncendido)
+            val estadoBluetooth = when {
+                simularBluetooth -> "SIMULADO"
+                bluetoothEncendido -> "ACTIVO"
+                tieneBluetooth -> "PENDIENTE"
+                else -> "SIN ADAPTADOR"
+            }
+            EstadoVerificacion(estadoBluetooth, bluetoothListo)
         }
         OutlinedButton(
             modifier = Modifier.fillMaxWidth(),
             enabled = !ocupado && !verificando,
             onClick = {
                 aviso = null
-                if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)) {
-                    aviso = "Este teléfono no cuenta con Bluetooth. Usa un equipo Android físico."
+                if (!tieneBluetooth) {
+                    simularBluetooth = !simularBluetooth
+                    if (!simularBluetooth) balizaDemo = false
                 } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) !=
                     PackageManager.PERMISSION_GRANTED
@@ -173,12 +196,17 @@ fun ValidacionEntradaView(
                     permisoBluetooth.launch(Manifest.permission.BLUETOOTH_CONNECT)
                 } else if (bluetooth.estaEncendido()) {
                     bluetoothEncendido = true
-                    aviso = "Bluetooth está encendido. Activa ahora la baliza de demostración."
                 } else {
                     abrirActivacionBluetooth()
                 }
             }
-        ) { Text("Activar / comprobar Bluetooth") }
+        ) {
+            Text(when {
+                tieneBluetooth -> "Activar / comprobar Bluetooth"
+                simularBluetooth -> "Desactivar simulación Bluetooth"
+                else -> "Simular Bluetooth"
+            })
+        }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -191,8 +219,8 @@ fun ValidacionEntradaView(
                     color = TextoSecundario, style = MaterialTheme.typography.bodySmall)
             }
             Switch(
-                checked = balizaDemo && bluetoothEncendido,
-                enabled = bluetoothEncendido && !ocupado && !verificando,
+                checked = balizaDemo && bluetoothListo,
+                enabled = bluetoothListo && !ocupado && !verificando,
                 onCheckedChange = { balizaDemo = it }
             )
         }
@@ -208,7 +236,7 @@ fun ValidacionEntradaView(
         }
         OutlinedButton(
             modifier = Modifier.fillMaxWidth(),
-            enabled = !ocupado && !verificando,
+            enabled = faenaLista && !ocupado && !verificando,
             onClick = {
                 aviso = null
                 resultadoGps = null
@@ -221,7 +249,7 @@ fun ValidacionEntradaView(
                     ))
                 } else if (!gps.estaEncendido()) {
                     aviso = "Activa el GPS en ajustes y vuelve a comprobar."
-                    ajustesGps.launch(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                    abrirAjustesGps()
                 } else {
                     comprobarGps()
                 }
@@ -229,8 +257,15 @@ fun ValidacionEntradaView(
         ) { Text("Activar / comprobar ubicación") }
 
         if (!faenaLista) {
-            Text("El administrador debe asignarte una faena activa y configurar sus coordenadas.",
-                color = EstadoError, style = MaterialTheme.typography.bodySmall)
+            Text(
+                if (esSalida) {
+                    "La faena de entrada no está disponible para validar. Solicita una justificación en Historial."
+                } else {
+                    "El administrador debe asignarte una faena activa y configurar sus coordenadas."
+                },
+                color = EstadoError,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
         resultadoGps?.let { resultado ->
             Text(resultado.mensaje,
@@ -241,7 +276,7 @@ fun ValidacionEntradaView(
             Text(it, color = EstadoError, style = MaterialTheme.typography.bodySmall)
         }
         Text(
-            "Para registrar la entrada se exige GPS real dentro de 100 m, con precisión de 30 m o mejor. " +
+            "Para registrar la $accion se exige GPS real dentro de 100 m, con precisión de 30 m o mejor. " +
                 "Al marcar, verificaremos la ubicación otra vez.",
             color = TextoSecundario,
             style = MaterialTheme.typography.bodySmall
@@ -257,13 +292,13 @@ fun ValidacionEntradaView(
                     try {
                         bluetoothEncendido = bluetooth.estaEncendido()
                         if (ReglasEntrada.habilitada(
-                                bluetoothEncendido, balizaDemo, true, faenaLista
+                                bluetoothEncendido || simularBluetooth, balizaDemo, true, faenaLista
                             )) {
                             // Verificación nueva, nunca reutilizar una posición anterior.
                             val lectura = gps.comprobar(faena)
                             resultadoGps = lectura
-                            if (lectura.valido && bluetooth.estaEncendido()) {
-                                onValidada()
+                            if (lectura.valido && (simularBluetooth || bluetooth.estaEncendido())) {
+                                onValidada(simularBluetooth)
                             } else if (!lectura.valido) {
                                 aviso = lectura.mensaje
                             } else {
@@ -285,10 +320,10 @@ fun ValidacionEntradaView(
                     strokeWidth = 2.dp
                 )
             }
-            else Text("Registrar entrada")
+            else Text("Registrar $accion")
         }
 
-        Text("Atención: la baliza es simulada y la marcación se guarda como DEMO_BLE_GPS.",
+        Text("La marcación indica si también se simuló el adaptador Bluetooth.",
             color = TextoSecundario, style = MaterialTheme.typography.labelSmall)
     }
 }

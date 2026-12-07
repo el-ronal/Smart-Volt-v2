@@ -6,27 +6,30 @@ import com.example.smartvolt.modelo.Asistencia
 import kotlinx.coroutines.flow.Flow
 
 class AsistenciaRepositorio(
-    private val asistenciaDAO: AsistenciaDAO
+    private val asistenciaDAO: AsistenciaDAO,
+    private val programarSincronizacion: () -> Unit = {}
 ) {
 
     suspend fun registrarAsistencia(
         asistencia: Asistencia
     ): Long {
-        return asistenciaDAO.registrarAsistencia(asistencia)
+        return asistenciaDAO.registrarAsistencia(asistencia).also { programarSincronizacion() }
     }
 
     suspend fun registrarSiguienteMarcacion(
         usuarioId: String,
         fechaHora: Long,
-        entradaValidada: Boolean = false,
-        tipoEsperado: String? = null
+        marcacionValidada: Boolean = false,
+        tipoEsperado: String? = null, faenaValidadaId: Long? = null, bluetoothSimulado: Boolean = false
     ): Asistencia {
         return asistenciaDAO.registrarSiguienteMarcacion(
             usuarioId = usuarioId,
             fechaHora = fechaHora,
-            entradaValidada = entradaValidada,
-            tipoEsperado = tipoEsperado
-        )
+            marcacionValidada = marcacionValidada,
+            tipoEsperado = tipoEsperado,
+            faenaValidadaId = faenaValidadaId,
+            bluetoothSimulado = bluetoothSimulado
+        ).also { programarSincronizacion() }
     }
 
     fun listarAsistenciasPorUsuario(

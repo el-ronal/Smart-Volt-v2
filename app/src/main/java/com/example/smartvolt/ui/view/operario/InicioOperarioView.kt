@@ -1,6 +1,5 @@
 package com.example.smartvolt.ui.view.operario
 
-import com.example.smartvolt.ui.theme.VerdeVolt
 import com.example.smartvolt.ui.theme.VerdePrincipal
 import com.example.smartvolt.ui.theme.TextoSecundario
 import com.example.smartvolt.ui.theme.SuperficieSuave
@@ -24,6 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,12 +36,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.smartvolt.datos.local.AppDataBase
+import com.example.smartvolt.datos.remoto.SincronizacionAsistencia
 import com.example.smartvolt.datos.repositorio.AsistenciaRepositorio
 import com.example.smartvolt.modelo.Faena
 import com.example.smartvolt.modelo.Usuario
+import com.example.smartvolt.ui.components.BienvenidaInicio
 import com.example.smartvolt.ui.components.PanelPrincipalView
+import com.example.smartvolt.ui.components.PerfilUsuarioView
 import com.example.smartvolt.viewmodel.AsistenciaViewModel
 import com.example.smartvolt.viewmodel.AsistenciaViewModelFactory
+import kotlinx.coroutines.CancellationException
 
 @Composable
 fun InicioOperarioView(
@@ -53,9 +57,14 @@ fun InicioOperarioView(
     val baseDatos = remember(contexto) {
         AppDataBase.obtenerBaseDatos(contexto)
     }
+    val usuarioActual by remember(baseDatos, usuario.id) {
+        baseDatos.usuarioDAO().observarUsuario(usuario.id)
+    }.collectAsState(initial = usuario)
 
-    val repositorio = remember(baseDatos) {
-        AsistenciaRepositorio(baseDatos.asistenciaDAO())
+    val repositorio = remember(baseDatos, contexto) {
+        AsistenciaRepositorio(baseDatos.asistenciaDAO()) {
+            SincronizacionAsistencia.programar(contexto.applicationContext)
+        }
     }
 
     val factory = remember(repositorio, usuario.id) {
@@ -82,8 +91,8 @@ fun InicioOperarioView(
         mutableStateOf(false)
     }
 
-    LaunchedEffect(usuario.id, usuario.faenaId) {
-        val faenaId = usuario.faenaId
+    LaunchedEffect(usuario.id, usuarioActual?.faenaId) {
+        val faenaId = usuarioActual?.faenaId
 
         faenaAsignada = null
         errorFaena = false
@@ -92,7 +101,12 @@ fun InicioOperarioView(
             cargandoFaena = true
 
             try {
-                faenaAsignada = baseDatos.faenaDAO().obtenerFaena(faenaId)
+                baseDatos.faenaDAO().observarFaena(faenaId).collect {
+                    faenaAsignada = it
+                    cargandoFaena = false
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 errorFaena = true
             } finally {
@@ -118,6 +132,7 @@ fun InicioOperarioView(
         contenidoPersonalizado = { indice, cambiarSeccion ->
             when (indice) {
                 0 -> ContenidoInicioOperario(
+                    nombreUsuario = usuarioActual?.nombreCompleto ?: usuario.nombreCompleto,
                     faena = faenaAsignada,
                     cargandoFaena = cargandoFaena,
                     errorFaena = errorFaena,
@@ -126,14 +141,17 @@ fun InicioOperarioView(
 
                 1 -> AsistenciaOperarioView(
                     viewModel = asistenciaViewModel,
-                    faena = faenaAsignada
+                    faena = faenaAsignada,
+                    faenaDAO = baseDatos.faenaDAO()
                 )
 
                 2 -> HistorialOperarioView(
-                    viewModel = asistenciaViewModel
+                    viewModel = asistenciaViewModel,
+                    baseDatos = baseDatos,
+                    usuarioId = usuario.id
                 )
 
-                3 -> PerfilOperarioView(usuario)
+                3 -> PerfilUsuarioView(usuarioActual ?: usuario)
             }
         }
     )
@@ -141,6 +159,7 @@ fun InicioOperarioView(
 
 @Composable
 private fun ContenidoInicioOperario(
+    nombreUsuario: String,
     faena: Faena?,
     cargandoFaena: Boolean,
     errorFaena: Boolean,
@@ -150,46 +169,11 @@ private fun ContenidoInicioOperario(
         verticalArrangement = Arrangement.spacedBy(22.dp)
     ) {
 
-        // Bienvenida
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = BosqueProfundo,
-            shape = RoundedCornerShape(24.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Surface(
-                    color = VerdePrincipal,
-                    shape = RoundedCornerShape(50.dp)
-                ) {
-                    Text(
-                        text = "ÁREA OPERATIVA",
-                        modifier = Modifier.padding(
-                            horizontal = 12.dp,
-                            vertical = 7.dp
-                        ),
-                        color = VerdeVolt,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                Text(
-                    text = "Tu jornada comienza aquí.",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    text = "Consulta tu faena, controla tu asistencia y mantente al día con tu jornada laboral.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFFD0DED5)
-                )
-            }
-        }
+        BienvenidaInicio(
+            nombreUsuario = nombreUsuario,
+            area = "ÁREA OPERATIVA",
+            descripcion = "Consulta tu faena, controla tu asistencia y mantente al día con tu jornada laboral."
+        )
 
         // Información de la faena
         Column(

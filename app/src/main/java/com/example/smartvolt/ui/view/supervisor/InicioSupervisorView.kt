@@ -2,7 +2,6 @@ package com.example.smartvolt.ui.view.supervisor
 
 import com.example.smartvolt.ui.theme.Blanco
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,8 +9,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,6 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
@@ -39,9 +44,13 @@ import com.example.smartvolt.datos.repositorio.UsuarioRepositorio
 import com.example.smartvolt.modelo.Asistencia
 import com.example.smartvolt.modelo.Faena
 import com.example.smartvolt.modelo.Usuario
+import com.example.smartvolt.ui.components.AccesoInicio
+import com.example.smartvolt.ui.components.AccesosInicio
+import com.example.smartvolt.ui.components.BienvenidaInicio
 import com.example.smartvolt.ui.components.PanelPrincipalView
 import com.example.smartvolt.ui.theme.Borde
 import com.example.smartvolt.ui.theme.BosqueProfundo
+import com.example.smartvolt.ui.theme.EstadoAdvertencia
 import com.example.smartvolt.ui.theme.EstadoError
 import com.example.smartvolt.ui.theme.EstadoExitoso
 import com.example.smartvolt.ui.theme.Fondo
@@ -53,6 +62,9 @@ import com.example.smartvolt.ui.theme.VerdeVolt
 import com.example.smartvolt.util.FechaHoraUtils
 import com.example.smartvolt.viewmodel.UsuarioViewModel
 import com.example.smartvolt.viewmodel.UsuarioViewModelFactory
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun InicioSupervisorView(
@@ -136,12 +148,13 @@ fun InicioSupervisorView(
             "Personal a cargo",
             "Revisión de jornadas",
             "Reportes de actividad",
-            "Notificaciones"
+            "Justificaciones"
         ),
         onCerrarSesion = onCerrarSesion,
         contenidoPersonalizado = { indice, cambiarSeccion ->
             when (indice) {
                 0 -> ContenidoInicioSupervisor(
+                    nombreUsuario = usuario.nombreCompleto,
                     onCambiarSeccion = cambiarSeccion
                 )
 
@@ -162,9 +175,11 @@ fun InicioSupervisorView(
                     asistencias = asistencias
                 )
 
-                4 -> SeccionSupervisor(
-                    titulo = "Notificaciones",
-                    descripcion = "Aquí podrás consultar avisos y novedades relacionados con tu equipo."
+                4 -> RevisionJustificacionesView(
+                    dao = asistenciaDAO,
+                    supervisorId = usuario.id,
+                    personal = estado.personalACargo,
+                    asistencias = asistencias
                 )
             }
         }
@@ -176,209 +191,32 @@ fun InicioSupervisorView(
 // ---------------------------------------------------------
 
 @Composable
-fun ContenidoInicioSupervisor(
+private fun ContenidoInicioSupervisor(
+    nombreUsuario: String,
     onCambiarSeccion: (Int) -> Unit
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(22.dp)
-    ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Text(
-                text = "GESTIÓN DE EQUIPO",
-                color = TextoSecundario,
-                fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.labelMedium
-            )
-
-            Text(
-                text = "Centro de supervisión",
-                color = BosqueProfundo,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.headlineMedium
-            )
-
-            Text(
-                text = "Organiza y supervisa las actividades de tu equipo.",
-                color = TextoSecundario,
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
-
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = BosqueProfundo,
-            shape = RoundedCornerShape(24.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text(
-                    text = "PANEL DE SUPERVISIÓN",
-                    color = VerdeVolt,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.labelMedium
-                )
-
-                Text(
-                    text = "Tu equipo,\nbajo control.",
-                    color = Blanco,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.headlineLarge
-                )
-
-                Text(
-                    text = "Accede a la información de tus trabajadores y revisa el desarrollo de sus jornadas.",
-                    color = Color(0xFFD0DDD5),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-
-                Surface(
-                    color = VerdePrincipal,
-                    shape = RoundedCornerShape(50.dp)
-                ) {
-                    Text(
-                        text = "GESTIÓN OPERACIONAL",
-                        color = VerdeVolt,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(
-                            horizontal = 13.dp,
-                            vertical = 8.dp
-                        )
-                    )
-                }
-            }
-        }
-
-        Column(
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "Tus herramientas",
-                color = TextoPrincipal,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleLarge
-            )
-
-            val accesos = listOf(
-                Triple(
-                    "Personal a cargo",
-                    "Consulta los trabajadores asignados a tu supervisión.",
-                    1
-                ),
-                Triple(
-                    "Asistencia del equipo",
-                    "Revisa las entradas y salidas registradas.",
-                    2
-                ),
-                Triple(
-                    "Reportes de actividad",
-                    "Consulta los indicadores de las jornadas.",
-                    3
-                )
-            )
-
-            accesos.forEachIndexed { indice, acceso ->
-                TarjetaAccesoSupervisor(
-                    titulo = acceso.first,
-                    descripcion = acceso.second,
-                    numero = "0${indice + 1}",
-                    onClick = {
-                        onCambiarSeccion(acceso.third)
-                    }
-                )
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------
-// TARJETAS DE ACCESO
-// ---------------------------------------------------------
-
-@Composable
-fun TarjetaAccesoSupervisor(
-    titulo: String,
-    descripcion: String,
-    numero: String,
-    onClick: () -> Unit
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Blanco
-        ),
-        border = BorderStroke(1.dp, Borde),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = 0.dp
+    Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
+        BienvenidaInicio(
+            nombreUsuario = nombreUsuario,
+            area = "SUPERVISIÓN",
+            descripcion = "Revisa la asistencia de tu equipo y resuelve sus solicitudes."
         )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Surface(
-                modifier = Modifier.size(48.dp),
-                color = SuperficieSuave,
-                shape = RoundedCornerShape(15.dp)
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = numero,
-                        color = VerdePrincipal,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = titulo,
-                    color = BosqueProfundo,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium
-                )
-
-                Text(
-                    text = descripcion,
-                    color = TextoSecundario,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            Text(
-                text = "→",
-                color = VerdePrincipal,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.headlineSmall
-            )
-        }
+        AccesosInicio(
+            accesos = listOf(
+                AccesoInicio(
+                    "Revisar solicitudes",
+                    "Aprueba o rechaza justificaciones",
+                    Icons.AutoMirrored.Filled.Assignment,
+                    4
+                ),
+                AccesoInicio("Ver personal a cargo", "Operarios de tu equipo", Icons.Filled.People, 1),
+                AccesoInicio("Consultar asistencia", "Entradas y salidas del equipo", Icons.Filled.CheckCircle, 2),
+                AccesoInicio("Ver reportes", "Indicadores de las jornadas", Icons.Filled.Assessment, 3)
+            ),
+            onCambiarSeccion = onCambiarSeccion
+        )
     }
 }
-
-// ---------------------------------------------------------
-// SECCIÓN DE NOTIFICACIONES / PLACEHOLDER
-// ---------------------------------------------------------
 
 @Composable
 fun SeccionSupervisor(
@@ -693,126 +531,131 @@ fun SeccionAsistenciaEquipo(
     personal: List<Usuario>,
     asistencias: List<Asistencia>
 ) {
+    val personasPorId = remember(personal) { personal.associateBy { it.id } }
+    val jornadasPorDia = remember(asistencias) {
+        asistencias.groupBy { it.usuarioId }.flatMap { (usuarioId, marcas) ->
+            FechaHoraUtils.agruparJornadas(marcas).map { (inicio, registros) ->
+                JornadaEquipo(usuarioId, inicio, registros)
+            }
+        }.groupBy { FechaHoraUtils.inicioDia(it.inicio) }.toSortedMap(compareByDescending { it })
+    }
+    val idioma = remember { Locale.forLanguageTag("es-CL") }
+    val formatoDia = remember(idioma) { SimpleDateFormat("EEEE d 'de' MMMM 'de' yyyy", idioma) }
+    val formatoHora = remember(idioma) { SimpleDateFormat("HH:mm", idioma) }
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Text(
-                text = "CONTROL DE JORNADA",
-                color = TextoSecundario,
-                fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.labelMedium
-            )
+        Text(
+            text = "Asistencia del equipo",
+            color = BosqueProfundo,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.headlineMedium
+        )
 
-            Text(
-                text = "Asistencia del equipo",
-                color = BosqueProfundo,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.headlineMedium
-            )
-
-            Text(
-                text = "Consulta las entradas y salidas registradas por tus trabajadores.",
-                color = TextoSecundario,
-                style = MaterialTheme.typography.bodyMedium
-            )
-        }
-
-        if (asistencias.isEmpty()) {
+        if (jornadasPorDia.isEmpty()) {
             TarjetaEstadoVacioSupervisor(
                 titulo = "Sin marcaciones registradas",
                 descripcion = "Todavía no existen entradas o salidas registradas para tu equipo."
             )
-        } else {
-            Surface(
-                color = BosqueProfundo,
-                shape = RoundedCornerShape(50.dp)
-            ) {
+        }
+
+        jornadasPorDia.forEach { (dia, jornadas) ->
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "${asistencias.size} marcaciones registradas",
-                    color = VerdeVolt,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(
-                        horizontal = 14.dp,
-                        vertical = 9.dp
-                    )
+                    text = formatoDia.format(Date(dia)).replaceFirstChar { it.titlecase(idioma) },
+                    color = VerdePrincipal,
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.semantics { heading() }
                 )
-            }
-
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                asistencias.forEach { asistencia ->
-                    val trabajador = personal.firstOrNull {
-                        it.id == asistencia.usuarioId
-                    }
-
-                    val esEntrada = asistencia.tipo == "ENTRADA"
-
-                    val fecha = remember(asistencia.fechaHora) {
-                        FechaHoraUtils.formatearFechaHora(asistencia.fechaHora)
-                    }
-
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = Blanco
-                        ),
-                        shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(1.dp, Borde),
-                        elevation = CardDefaults.cardElevation(
-                            defaultElevation = 0.dp
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(11.dp)
+                jornadas.groupBy { it.usuarioId }.entries
+                    .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { personasPorId[it.key]?.nombreCompleto ?: it.key })
+                    .forEach { (usuarioId, registros) ->
+                        val nombre = personasPorId[usuarioId]?.nombreCompleto ?: usuarioId
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = CardDefaults.cardColors(containerColor = Blanco),
+                            border = BorderStroke(1.dp, Borde)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
+                                Text(
+                                    text = nombre,
+                                    color = BosqueProfundo,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                if (nombre != usuarioId) {
+                                    Text(usuarioId, color = TextoSecundario, style = MaterialTheme.typography.labelMedium)
+                                }
+                                registros.sortedByDescending { it.inicio }.forEach { jornada ->
+                                    HorizontalDivider(color = Borde)
+                                    val entrada = jornada.marcas.firstOrNull { it.tipo == "ENTRADA" }
+                                    val salida = jornada.marcas.firstOrNull { it.tipo == "SALIDA" }
+                                    val completa = entrada != null && salida != null
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        HoraJornada(
+                                            etiqueta = "Entrada",
+                                            marca = entrada,
+                                            dia = dia,
+                                            formatoHora = formatoHora,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        HoraJornada(
+                                            etiqueta = "Salida",
+                                            marca = salida,
+                                            dia = dia,
+                                            formatoHora = formatoHora,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
                                     Text(
-                                        text = trabajador?.nombreCompleto
-                                            ?: asistencia.usuarioId,
-                                        color = BosqueProfundo,
-                                        fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
-
-                                    Text(
-                                        text = "ID: ${asistencia.usuarioId}",
-                                        color = TextoSecundario,
-                                        style = MaterialTheme.typography.labelSmall
+                                        text = if (completa) "Jornada completa" else "Jornada incompleta",
+                                        color = if (completa) EstadoExitoso else EstadoAdvertencia,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
-
-                                EtiquetaEstadoSupervisor(
-                                    texto = asistencia.tipo,
-                                    activo = esEntrada
-                                )
                             }
-
-                            HorizontalDivider(color = Borde)
-
-                            Text(
-                                text = fecha,
-                                color = TextoSecundario,
-                                style = MaterialTheme.typography.bodySmall
-                            )
                         }
                     }
-                }
             }
+        }
+    }
+}
+
+private data class JornadaEquipo(val usuarioId: String, val inicio: Long, val marcas: List<Asistencia>)
+
+@Composable
+private fun HoraJornada(
+    etiqueta: String,
+    marca: Asistencia?,
+    dia: Long,
+    formatoHora: SimpleDateFormat,
+    modifier: Modifier = Modifier
+) {
+    val hora = when {
+        marca == null -> "Sin registro"
+        FechaHoraUtils.inicioDia(marca.fechaHora) == dia -> formatoHora.format(Date(marca.fechaHora))
+        else -> FechaHoraUtils.formatearFechaHora(marca.fechaHora)
+    }
+    Surface(modifier = modifier, shape = RoundedCornerShape(12.dp), color = SuperficieSuave) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(etiqueta, color = VerdePrincipal, style = MaterialTheme.typography.labelMedium)
+            Text(
+                hora,
+                color = if (marca == null) TextoSecundario else BosqueProfundo,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (marca == null) FontWeight.Normal else FontWeight.SemiBold
+            )
         }
     }
 }

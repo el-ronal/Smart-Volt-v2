@@ -1,4 +1,4 @@
-package com.example.smartvolt.ui.view.operario
+package com.example.smartvolt.ui.components
 
 import com.example.smartvolt.ui.theme.VerdeVolt
 import com.example.smartvolt.ui.theme.VerdePrincipal
@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.example.smartvolt.modelo.Usuario
 
 @Composable
-fun PerfilOperarioView(usuario: Usuario) {
+fun PerfilUsuarioView(usuario: Usuario) {
 
     Column(
         modifier = Modifier
@@ -54,7 +54,7 @@ fun PerfilOperarioView(usuario: Usuario) {
             )
         }
 
-        // Identidad del operario.
+        // Identidad de la cuenta.
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
@@ -99,7 +99,7 @@ fun PerfilOperarioView(usuario: Usuario) {
                     )
 
                     Text(
-                        text = "OPERARIO SMARTVOLT",
+                        text = "${usuario.rol} SMARTVOLT",
                         style = MaterialTheme.typography.labelMedium,
                         color = VerdeVolt
                     )

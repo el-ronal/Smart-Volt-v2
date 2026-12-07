@@ -8,6 +8,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
@@ -18,8 +19,18 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
-/** Modo demostración: Bluetooth es real, pero NO hay ninguna baliza física. */
+/** Verifica el adaptador Bluetooth cuando el dispositivo dispone de uno. */
 class BluetoothDemo(private val context: Context) {
+    private val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+
+    fun tieneAdaptador(): Boolean = try {
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH) &&
+            manager?.adapter != null
+    } catch (_: SecurityException) {
+        // El permiso puede impedir consultar el adaptador en un dispositivo con Bluetooth.
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH)
+    }
+
     fun estaEncendido(): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) !=
@@ -27,7 +38,6 @@ class BluetoothDemo(private val context: Context) {
         ) return false
 
         return try {
-            val manager = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
             manager?.adapter?.isEnabled == true
         } catch (_: SecurityException) {
             false
@@ -107,6 +117,17 @@ class ValidacionGps(private val context: Context) {
         withTimeoutOrNull(15_000L) {
             suspendCancellableCoroutine { continuation ->
                 val listener = object : LocationListener {
+                    // Android anterior a API 30 exige implementar estos tres callbacks.
+                    @Suppress("OVERRIDE_DEPRECATION")
+                    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+
+                    override fun onProviderEnabled(provider: String) = Unit
+
+                    override fun onProviderDisabled(provider: String) {
+                        manager.removeUpdates(this)
+                        if (continuation.isActive) continuation.resume(null)
+                    }
+
                     override fun onLocationChanged(location: Location) {
                         manager.removeUpdates(this)
                         if (continuation.isActive) continuation.resume(location)

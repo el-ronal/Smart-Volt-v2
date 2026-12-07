@@ -2,16 +2,27 @@
 package com.example.smartvolt.datos.repositorio
 
 import com.example.smartvolt.datos.local.dao.UsuarioDAO
+import com.example.smartvolt.datos.remoto.DirectorioRemoto
 import com.example.smartvolt.modelo.Usuario
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.withContext
 
 class UsuarioRepositorio(
-    private val usuarioDAO: UsuarioDAO
+    private val usuarioDAO: UsuarioDAO,
+    private val directorio: DirectorioRemoto? = null,
+    private val administradorId: String = ""
 ) {
 
     // Listar todos los usuarios.
     fun listarUsuarios(): Flow<List<Usuario>> {
-        return usuarioDAO.listarUsuarios()
+        val usuarios = usuarioDAO.listarUsuarios()
+        return directorio?.let { remoto ->
+            usuarios.combine(remoto.usuariosAdministrados) { lista, ids ->
+                if (ids == null) lista else lista.filter { it.id in ids }
+            }
+        } ?: usuarios
     }
 
     // Buscar un usuario por su ID.
@@ -21,22 +32,27 @@ class UsuarioRepositorio(
 
     // Comprobar si un ID ya está registrado.
     suspend fun existeUsuario(id: String): Boolean {
-        return usuarioDAO.obtenerUsuarioPorId(id) != null
+        return directorio == null && usuarioDAO.obtenerUsuarioPorId(id) != null
     }
 
     // Crear un nuevo usuario.
-    suspend fun crearUsuario(usuario: Usuario) {
-        usuarioDAO.agregarUsuario(usuario)
+    suspend fun crearUsuario(usuario: Usuario, clave: String): Boolean {
+        if (directorio != null) {
+            directorio.crearUsuario(administradorId, usuario, clave)
+            return true
+        }
+        val hash = withContext(Dispatchers.IO) { GestorContrasenas.generarHash(clave) }
+        return usuarioDAO.agregarUsuario(usuario.copy(contrasenaHash = hash)) != -1L
     }
 
     // Actualizar los datos de un usuario.
     suspend fun actualizarUsuario(usuario: Usuario) {
-        usuarioDAO.actualizarUsuario(usuario)
+        directorio?.editarUsuario(administradorId, usuario) ?: usuarioDAO.actualizarUsuario(usuario)
     }
 
     // Eliminar un usuario.
     suspend fun eliminarUsuario(usuario: Usuario) {
-        usuarioDAO.eliminarUsuario(usuario)
+        directorio?.archivarUsuario(administradorId, usuario.id) ?: usuarioDAO.eliminarUsuario(usuario)
     }
 
     // Actualizar el estado de un usuario.
@@ -44,7 +60,7 @@ class UsuarioRepositorio(
         id: String,
         activo: Boolean
     ) {
-        usuarioDAO.actualizarEstadoUsuario(
+        directorio?.estadoUsuario(administradorId, id, activo) ?: usuarioDAO.actualizarEstadoUsuario(
             id = id,
             activo = activo
         )
@@ -64,7 +80,7 @@ class UsuarioRepositorio(
         usuarioId: String,
         faenaId: Long?
     ) {
-        usuarioDAO.asignarFaena(
+        directorio?.asignarFaena(administradorId, usuarioId, faenaId) ?: usuarioDAO.asignarFaena(
             usuarioId = usuarioId,
             faenaId = faenaId
         )

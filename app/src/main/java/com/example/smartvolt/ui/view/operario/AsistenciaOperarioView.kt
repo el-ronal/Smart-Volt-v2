@@ -1,6 +1,5 @@
 package com.example.smartvolt.ui.view.operario
 
-import com.example.smartvolt.ui.theme.VerdeVolt
 import com.example.smartvolt.ui.theme.VerdePrincipal
 import com.example.smartvolt.ui.theme.TextoSecundario
 import com.example.smartvolt.ui.theme.Borde
@@ -12,23 +11,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.smartvolt.datos.local.dao.FaenaDAO
 import com.example.smartvolt.modelo.Asistencia
+import kotlinx.coroutines.flow.flowOf
 import com.example.smartvolt.modelo.Faena
 import com.example.smartvolt.viewmodel.AsistenciaViewModel
 import java.text.SimpleDateFormat
@@ -38,7 +37,8 @@ import java.util.Locale
 @Composable
 fun AsistenciaOperarioView(
     viewModel: AsistenciaViewModel,
-    faena: Faena?
+    faena: Faena?,
+    faenaDAO: FaenaDAO
 ) {
 
     val estado by viewModel.uiState.collectAsState()
@@ -53,11 +53,12 @@ fun AsistenciaOperarioView(
         else -> "JORNADA FINALIZADA"
     }
 
-    val textoBoton = if (jornadaIniciada) {
-        "Registrar salida"
-    } else {
-        "Registrar entrada"
-    }
+    val tipoMarcacion = if (jornadaIniciada) "SALIDA" else "ENTRADA"
+    val asignacionJornada = ultimaAsistencia?.asignacionId.takeIf { jornadaIniciada }
+    val faenaJornada by remember(faenaDAO, asignacionJornada) {
+        asignacionJornada?.let(faenaDAO::observarFaenaDeAsignacion) ?: flowOf(null)
+    }.collectAsState(initial = null)
+    val faenaValidacion = if (jornadaIniciada) faenaJornada else faena
 
     val colorEstado = when {
         ultimaAsistencia == null -> Color(0xFF718078)
@@ -173,32 +174,20 @@ fun AsistenciaOperarioView(
                     }
                 }
 
-                // Entrada: Bluetooth + baliza DEMO + GPS fresco. Salida: sin validación.
-                if (!jornadaIniciada) {
+                key(tipoMarcacion, ultimaAsistencia?.id, faenaValidacion) {
                     ValidacionEntradaView(
-                        faena = faena,
+                        faena = faenaValidacion,
+                        tipoMarcacion = tipoMarcacion,
                         ocupado = estado.cargando,
-                        onValidada = {
-                            viewModel.registrarMarcacion(entradaValidada = true, tipoEsperado = "ENTRADA")
+                        onValidada = { bluetoothSimulado ->
+                            viewModel.registrarMarcacion(
+                                marcacionValidada = true,
+                                tipoEsperado = tipoMarcacion,
+                                faenaValidadaId = faenaValidacion?.id,
+                                bluetoothSimulado = bluetoothSimulado
+                            )
                         }
                     )
-                } else {
-                    Button(
-                        onClick = { viewModel.registrarMarcacion(tipoEsperado = "SALIDA") },
-                        modifier = Modifier.fillMaxWidth().height(54.dp),
-                        enabled = !estado.cargando,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = VerdePrincipal,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        if (estado.cargando) {
-                            CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Color.White)
-                        } else {
-                            Text(textoBoton, style = MaterialTheme.typography.titleSmall)
-                        }
-                    }
                 }
 
                 estado.mensaje?.let { mensaje ->
@@ -337,8 +326,15 @@ private fun TarjetaMarcacion(
                     color = TextoSecundario
                 )
                 if (asistencia.metodoRegistro.startsWith("DEMO")) {
-                    Text("Bluetooth simulado · GPS real", color = TextoSecundario,
-                        style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        if (asistencia.metodoRegistro == "DEMO_BLE_SIMULADO_GPS") {
+                            "Bluetooth simulado · GPS validado"
+                        } else {
+                            "Baliza de demostración · GPS validado"
+                        },
+                        color = TextoSecundario,
+                        style = MaterialTheme.typography.labelSmall
+                    )
                 }
             }
 

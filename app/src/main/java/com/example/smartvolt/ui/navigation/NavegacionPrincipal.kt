@@ -3,12 +3,14 @@ package com.example.smartvolt.ui.navigation
 
 import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.example.smartvolt.datos.remoto.DirectorioRemoto
 import com.example.smartvolt.ui.view.login.LoginView
 import com.example.smartvolt.ui.view.operario.InicioOperarioView
 import com.example.smartvolt.ui.view.supervisor.InicioSupervisorView
@@ -23,6 +25,10 @@ fun NavegacionPrincipal(
     val contexto = LocalContext.current
 
     val estadoLogin by loginViewModel.uiState.collectAsState()
+    val usuarioId = estadoLogin.usuarioLogeado?.id
+    LaunchedEffect(usuarioId) {
+        usuarioId?.let { DirectorioRemoto.obtener(contexto)?.observarConexion(it) }
+    }
 
     NavHost(
         navController = navController,
@@ -103,7 +109,9 @@ fun NavegacionPrincipal(
 
         // Inicio del administrador
         composable(Rutas.INICIO_ADMINISTRADOR) {
+            val usuario = estadoLogin.usuarioLogeado ?: return@composable
             InicioAdministradorView(
+                usuario = usuario,
                 onCerrarSesion = {
                     loginViewModel.cerrarSesion()
 
