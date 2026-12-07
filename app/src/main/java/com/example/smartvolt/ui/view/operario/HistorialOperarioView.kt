@@ -1,5 +1,8 @@
 package com.example.smartvolt.ui.view.operario
 
+import com.example.smartvolt.datos.remoto.GestorModoConexion
+
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
@@ -100,18 +103,19 @@ fun HistorialOperarioView(viewModel: AsistenciaViewModel, baseDatos: AppDataBase
             "Marcaciones guardadas en este dispositivo: ${estado.historial.size}",
             color = VerdePrincipal
         )
+        val local = GestorModoConexion.esModoLocal(contexto)
         val pendientes = estado.historial.count { it.estadoSincronizacion == "PENDIENTE" }
         val sincronizadas = estado.historial.count { it.estadoSincronizacion == "SINCRONIZADO" }
         val porRevisar = estado.historial.count { it.estadoSincronizacion.startsWith("REVISAR_") }
         val revisarFaena = estado.historial.count { it.estadoSincronizacion == "REVISAR_FAENA" }
-        if (pendientes + sincronizadas + porRevisar > 0) {
+        if (!local && (pendientes + sincronizadas + porRevisar > 0)) {
             Text(
                 "Sincronizadas: $sincronizadas · Pendientes: $pendientes · Por revisar: $porRevisar",
                 color = TextoPrincipal,
                 style = MaterialTheme.typography.bodySmall
             )
         }
-        if (pendientes > 0 || revisarFaena > 0) {
+        if (!local && (pendientes > 0 || revisarFaena > 0)) {
             Button(
                 onClick = {
                     scope.launch {
@@ -124,7 +128,7 @@ fun HistorialOperarioView(viewModel: AsistenciaViewModel, baseDatos: AppDataBase
                 Text("Sincronizar ahora (${pendientes + revisarFaena})")
             }
         }
-        if (porRevisar > 0) {
+        if (!local && (porRevisar > 0)) {
             Text(
                 "El reintento vuelve a enviar las marcaciones rechazadas por faena. El administrador debe confirmar primero que la faena exista y esté asignada al operario en el servidor.",
                 color = EstadoError,
@@ -223,7 +227,7 @@ fun HistorialOperarioView(viewModel: AsistenciaViewModel, baseDatos: AppDataBase
                         if (marca.metodoRegistro == "DEMO_BLE_SIMULADO_GPS") {
                             Text("Bluetooth simulado")
                         }
-                        val estadoEnvio = when (marca.estadoSincronizacion) {
+                        val estadoEnvio = if (local) "Guardada en este dispositivo" else when (marca.estadoSincronizacion) {
                             "SINCRONIZADO" -> "Sincronizada"
                             "PENDIENTE" -> "Guardada localmente · Pendiente de envío"
                             "REVISAR_FAENA" -> "Por revisar · La faena no está registrada o asignada al operario en el servidor"

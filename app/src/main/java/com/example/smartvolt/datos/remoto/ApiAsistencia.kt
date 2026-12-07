@@ -21,7 +21,7 @@ internal interface ApiAsistencia {
 
 internal object ServidorAsistencia {
     val retrofit: Retrofit? by lazy {
-        BuildConfig.ASISTENCIA_API_URL.takeIf { it.isNotEmpty() }?.let { url ->
+        BuildConfig.RAILWAY_API_URL.takeIf { it.isNotEmpty() }?.let { url ->
             val cliente = OkHttpClient.Builder()
                 .callTimeout(15, TimeUnit.SECONDS)
                 .followRedirects(false)

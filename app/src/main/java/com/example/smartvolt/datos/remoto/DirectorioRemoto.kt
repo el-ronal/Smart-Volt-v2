@@ -200,10 +200,11 @@ class DirectorioRemoto private constructor(
         @Volatile private var instancia: DirectorioRemoto? = null
 
         fun obtener(context: Context): DirectorioRemoto? {
+            if (GestorModoConexion.esModoLocal(context)) return null
             val retrofit = ServidorAsistencia.retrofit ?: return null
             return instancia ?: synchronized(this) {
                 instancia ?: DirectorioRemoto(
-                    context.applicationContext, AppDataBase.obtenerBaseDatos(context),
+                    context.applicationContext, AppDataBase.obtenerBaseDatos(context, ModoConexion.RAILWAY),
                     retrofit.create(ApiDirectorio::class.java)
                 ).also { instancia = it }
             }

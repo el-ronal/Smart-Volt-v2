@@ -1,5 +1,6 @@
 package com.example.smartvolt.datos.seguridad
 
+import com.example.smartvolt.datos.remoto.GestorModoConexion
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -12,7 +13,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 internal object TokenEnvio {
     private const val ALIAS = "smartvolt-token-envio"
-    private const val ARCHIVO = "smartvolt_sesiones"
+    private val archivo = "smartvolt_railway_sesiones_${GestorModoConexion.claveServidor}"
     private const val CIFRADO = "AES/GCM/NoPadding"
 
     @Synchronized
@@ -22,13 +23,13 @@ internal object TokenEnvio {
         cifrador.updateAAD(usuario.toByteArray(Charsets.UTF_8))
         val iv = Base64.encodeToString(cifrador.iv, Base64.NO_WRAP)
         val datos = Base64.encodeToString(cifrador.doFinal(token.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
-        contexto.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).edit()
+        contexto.getSharedPreferences(archivo, Context.MODE_PRIVATE).edit()
             .putString(usuario, "$iv:$datos").apply()
     }
 
     @Synchronized
     fun leer(contexto: Context, usuario: String): String? {
-        val valor = contexto.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
+        val valor = contexto.getSharedPreferences(archivo, Context.MODE_PRIVATE)
             .getString(usuario, null) ?: return null
         return runCatching {
             val (iv, datos) = valor.split(':', limit = 2)
@@ -43,7 +44,7 @@ internal object TokenEnvio {
     @Synchronized
     fun eliminarSiCoincide(contexto: Context, usuario: String, token: String) {
         if (leer(contexto, usuario) == token) {
-            contexto.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).edit()
+            contexto.getSharedPreferences(archivo, Context.MODE_PRIVATE).edit()
                 .remove(usuario).apply()
         }
     }

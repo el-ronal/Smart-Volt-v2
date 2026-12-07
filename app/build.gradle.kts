@@ -46,6 +46,16 @@ android {
                 archivoLocal.inputStream().use { load(it) }
             }
         }
+        val railwayUrl = (providers.gradleProperty("smartVoltRailwayUrl").orNull
+            ?: propiedadesLocales.getProperty("smartVoltRailwayUrl")).orEmpty().trim().trimEnd('/')
+        if (railwayUrl.isNotEmpty()) {
+            val uri = URI(railwayUrl)
+            require(uri.scheme == "https" && uri.host != null && uri.userInfo == null &&
+                uri.query == null && uri.fragment == null) { "smartVoltRailwayUrl debe ser una URL HTTPS del backend." }
+        }
+        val railwayBase = if (railwayUrl.isEmpty()) "" else "$railwayUrl/"
+        buildConfigField("String", "RAILWAY_API_URL", "\"$railwayBase\"")
+
         val mapsApiKey = propiedadesLocales.getProperty("MAPS_API_KEY")
             ?: System.getenv("MAPS_API_KEY")
             ?: ""

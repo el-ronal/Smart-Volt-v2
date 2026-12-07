@@ -9,7 +9,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 /** Cuentas y faenas de demostración solo para el perfil local. */
 @Configuration
-@Profile("local & !postgres")
+@Profile("local & !postgres & !prod")
 public class DatosLocales {
 
     @Bean

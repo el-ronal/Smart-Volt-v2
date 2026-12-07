@@ -85,7 +85,7 @@ fun MapaFaena(
                     cameraPositionState = cameraPositionState
                 ) {
                     Marker(
-                        state = remember(posicion) { MarkerState(position = posicion) },
+                        state = MarkerState(position = posicion),
                         title = faena.nombre,
                         snippet = faena.ubicacion
                     )

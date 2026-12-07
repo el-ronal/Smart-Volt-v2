@@ -3,7 +3,6 @@ package com.example.smartvolt.datos.remoto
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.example.smartvolt.BuildConfig
 import com.example.smartvolt.datos.local.AppDataBase
 import com.example.smartvolt.datos.seguridad.TokenEnvio
 import com.google.gson.JsonParseException
@@ -17,8 +16,9 @@ class EnviarMarcacionesWorker(
 ) : CoroutineWorker(context, parametros) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        if (GestorModoConexion.esModoLocal(applicationContext)) return@withContext Result.success()
         val api = ServidorAsistencia.api ?: return@withContext Result.success()
-        val dao = AppDataBase.obtenerBaseDatos(applicationContext).asistenciaDAO()
+        val dao = AppDataBase.obtenerBaseDatos(applicationContext, ModoConexion.RAILWAY).asistenciaDAO()
 
         try {
             for (usuario in dao.usuariosConMarcacionesPendientes()) {
@@ -31,7 +31,6 @@ class EnviarMarcacionesWorker(
                         val faena = marca.faenaId?.let {
                             when {
                                 it < 0 -> -it
-                                it in 1L..2L && BuildConfig.ASISTENCIA_API_URL.startsWith("http://") -> it
                                 else -> null
                             }
                         }
@@ -46,6 +45,7 @@ class EnviarMarcacionesWorker(
                         val solicitud = MarcacionRemota(
                             uuid, faena, marca.tipo, marca.fechaHora, jornada, marca.metodoRegistro
                         )
+                        if (GestorModoConexion.esModoLocal(applicationContext)) return@withContext Result.success()
                         val respuesta = api.registrar("Bearer $token", solicitud)
                         respuesta.errorBody()?.close()
                         val estado = when (respuesta.code()) {

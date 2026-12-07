@@ -1,6 +1,9 @@
 
 package com.example.smartvolt
 
+import androidx.lifecycle.viewmodel.compose.viewModel
+
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,9 +13,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.navigation.compose.rememberNavController
-import com.example.smartvolt.datos.local.AppDataBase
-import com.example.smartvolt.datos.remoto.DirectorioRemoto
-import com.example.smartvolt.datos.remoto.SincronizacionAsistencia
 import com.example.smartvolt.ui.navigation.NavegacionPrincipal
 import com.example.smartvolt.ui.view.splash.SplashSmartVoltView
 import com.example.smartvolt.ui.theme.SmartVoltTheme
@@ -24,12 +24,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val database = AppDataBase.obtenerBaseDatos(applicationContext)
-        val usuarioDAO = database.usuarioDAO()
-
-        val loginViewModel = LoginViewModel(usuarioDAO, DirectorioRemoto.obtener(applicationContext))
-        SincronizacionAsistencia.iniciar(applicationContext)
-
         setContent {
             SmartVoltTheme {
                 val navController = rememberNavController()
@@ -40,6 +34,7 @@ class MainActivity : ComponentActivity() {
                 if (mostrarSplash) {
                     SplashSmartVoltView(onFinalizar = { mostrarSplash = false })
                 } else {
+                    val loginViewModel: LoginViewModel = viewModel()
                     NavegacionPrincipal(
                         navController = navController,
                         loginViewModel = loginViewModel

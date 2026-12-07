@@ -14,8 +14,14 @@ import java.util.concurrent.TimeUnit
 internal object SincronizacionAsistencia {
     private val conConexion = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
+    fun detener(context: Context) {
+        val manager = WorkManager.getInstance(context)
+        manager.cancelUniqueWork("smartvolt-sincronizar-marcaciones")
+        manager.cancelUniqueWork("smartvolt-respaldo-sincronizacion")
+    }
+
     fun iniciar(context: Context) {
-        if (BuildConfig.ASISTENCIA_API_URL.isEmpty()) return
+        if (GestorModoConexion.esModoLocal(context) || BuildConfig.RAILWAY_API_URL.isEmpty()) return
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(
             "smartvolt-respaldo-sincronizacion",
             ExistingPeriodicWorkPolicy.KEEP,
@@ -27,7 +33,7 @@ internal object SincronizacionAsistencia {
     }
 
     fun programar(context: Context) {
-        if (BuildConfig.ASISTENCIA_API_URL.isEmpty()) return
+        if (GestorModoConexion.esModoLocal(context) || BuildConfig.RAILWAY_API_URL.isEmpty()) return
         WorkManager.getInstance(context).enqueueUniqueWork(
             "smartvolt-sincronizar-marcaciones",
             ExistingWorkPolicy.APPEND_OR_REPLACE,
@@ -36,7 +42,7 @@ internal object SincronizacionAsistencia {
     }
 
     fun sincronizarAhora(context: Context) {
-        if (BuildConfig.ASISTENCIA_API_URL.isEmpty()) return
+        if (GestorModoConexion.esModoLocal(context) || BuildConfig.RAILWAY_API_URL.isEmpty()) return
         WorkManager.getInstance(context).enqueueUniqueWork(
             "smartvolt-sincronizar-marcaciones",
             ExistingWorkPolicy.REPLACE,

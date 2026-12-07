@@ -12,32 +12,20 @@ class FaenaRepositorio(
     private val administradorId: String = ""
 ) {
 
-    fun listarFaenas(): Flow<List<Faena>> = faenaDAO.listarFaenas()
+    fun listarFaenas(): Flow<List<Faena>> {
+        val faenas = faenaDAO.listarFaenas()
+        return if (directorio == null) faenas else faenas.map { lista -> lista.filter { it.id < 0 } }
+    }
 
     suspend fun agregarFaena(faena: Faena, uuid: String) {
-        try {
-            directorio?.crearFaena(administradorId, faena, uuid)
-                ?: faenaDAO.agregarFaena(faena)
-        } catch (_: Exception) {
-            faenaDAO.agregarFaena(faena)
-        }
+        directorio?.crearFaena(administradorId, faena, uuid) ?: faenaDAO.agregarFaena(faena)
     }
 
     suspend fun actualizarFaena(faena: Faena) {
-        try {
-            directorio?.editarFaena(administradorId, faena)
-                ?: faenaDAO.actualizarFaena(faena)
-        } catch (_: Exception) {
-            faenaDAO.actualizarFaena(faena)
-        }
+        directorio?.editarFaena(administradorId, faena) ?: faenaDAO.actualizarFaena(faena)
     }
 
     suspend fun actualizarEstado(id: Long, activa: Boolean) {
-        try {
-            directorio?.estadoFaena(administradorId, id, activa)
-                ?: faenaDAO.actualizarEstado(id, activa)
-        } catch (_: Exception) {
-            faenaDAO.actualizarEstado(id, activa)
-        }
+        directorio?.estadoFaena(administradorId, id, activa) ?: faenaDAO.actualizarEstado(id, activa)
     }
 }

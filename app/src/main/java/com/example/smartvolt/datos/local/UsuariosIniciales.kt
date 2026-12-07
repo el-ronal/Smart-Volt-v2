@@ -8,6 +8,7 @@ internal object UsuariosIniciales {
     fun insertar(db: SupportSQLiteDatabase) {
         insertarUsuario(db, "AD-001", "Administrador SmartVolt", "Administrador del sistema", "ADMINISTRADOR")
         insertarUsuario(db, "SU-001", "Sol Isla", "Supervisor faena", "SUPERVISOR")
+        insertarUsuario(db, "PR-001", "Prevención SmartVolt", "Prevencionista de seguridad", "PREVENCIONISTA")
         insertarUsuario(db, "OP-001", "Juan Pérez", "Operador", "OPERARIO", supervisorId = "SU-001")
     }
 

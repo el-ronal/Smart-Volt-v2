@@ -1,5 +1,9 @@
 package com.example.smartvolt.datos.local
 
+import com.example.smartvolt.datos.remoto.ModoConexion
+import com.example.smartvolt.datos.remoto.GestorModoConexion
+
+
 import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
@@ -51,8 +55,7 @@ abstract class AppDataBase : RoomDatabase() {
 
     companion object {
 
-        @Volatile
-        private var INSTANCIA: AppDataBase? = null
+        private val instancias = mutableMapOf<ModoConexion, AppDataBase>()
 
         private val DATOS_INICIALES = object : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
@@ -121,18 +124,17 @@ abstract class AppDataBase : RoomDatabase() {
             }
         }
 
-        fun obtenerBaseDatos(context: Context): AppDataBase {
-            return INSTANCIA ?: synchronized(this) {
-                INSTANCIA ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    AppDataBase::class.java,
-                    "smart_volt_local.db"
-                )
-                    .addMigrations(MIGRATION_1_2)
-                    .addCallback(DATOS_INICIALES)
-                    .build()
-                    .also { INSTANCIA = it }
-            }
+        @Synchronized
+        fun obtenerBaseDatos(
+            context: Context,
+            modo: ModoConexion = GestorModoConexion.obtenerModo(context)
+        ): AppDataBase = instancias.getOrPut(modo) {
+            val local = modo == ModoConexion.LOCAL
+            val nombre = if (local) "smart_volt_local.db" else "smart_volt_railway_${GestorModoConexion.claveServidor}.db"
+            Room.databaseBuilder(context.applicationContext, AppDataBase::class.java, nombre)
+                .addMigrations(MIGRATION_1_2)
+                .apply { if (local) addCallback(DATOS_INICIALES) }
+                .build()
         }
     }
 }

@@ -20,7 +20,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.smartvolt.modelo.Incidencia
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,13 +49,6 @@ import com.example.smartvolt.ui.theme.VerdePrincipal
 import com.example.smartvolt.viewmodel.FaenaViewModel
 import com.example.smartvolt.viewmodel.FaenaViewModelFactory
 
-private data class IncidenciaLocalPreview(
-    val titulo: String,
-    val gravedad: String,
-    val faenaNombre: String,
-    val descripcion: String
-)
-
 @Composable
 fun InicioPrevencionistaView(
     usuario: Usuario,
@@ -70,16 +66,8 @@ fun InicioPrevencionistaView(
     val estadoFaenas by faenaViewModel.uiState.collectAsState()
     val politica = remember(usuario.rol) { obtenerPoliticaAcceso(usuario.rol) }
 
-    val incidencias = remember {
-        mutableStateListOf(
-            IncidenciaLocalPreview(
-                titulo = "Uso obligatorio de casco dieléctrico",
-                gravedad = "MEDIA",
-                faenaNombre = "Subestación Norte",
-                descripcion = "Verificación preventiva en zona de tableros."
-            )
-        )
-    }
+    val dao = remember(baseDatos) { baseDatos.incidenciaDAO() }
+    val incidencias by remember(dao) { dao.listarTodas() }.collectAsState(initial = emptyList())
 
     PanelPrincipalView(
         nombreRol = "PREVENCIONISTA",
@@ -102,7 +90,8 @@ fun InicioPrevencionistaView(
                     faenas = estadoFaenas.faenas,
                     incidencias = incidencias,
                     puedeRegistrar = politica.puedeRegistrarIncidenciasSeguridad(),
-                    onRegistrar = { nueva -> incidencias.add(0, nueva) }
+                    onRegistrar = { nueva -> dao.insertar(nueva) },
+                    usuarioId = usuario.id
                 )
                 2 -> SeccionReportesPrevencionista(
                     totalFaenas = estadoFaenas.faenas.size,
@@ -165,10 +154,13 @@ private fun SeccionFaenasPrevencionista(
 @Composable
 private fun SeccionIncidenciasPrevencionista(
     faenas: List<Faena>,
-    incidencias: List<IncidenciaLocalPreview>,
+    incidencias: List<Incidencia>,
     puedeRegistrar: Boolean,
-    onRegistrar: (IncidenciaLocalPreview) -> Unit
+    usuarioId: String,
+    onRegistrar: suspend (Incidencia) -> Unit
 ) {
+    val scope = rememberCoroutineScope()
+    var guardando by remember { mutableStateOf(false) }
     var titulo by remember { mutableStateOf("") }
     var descripcion by remember { mutableStateOf("") }
     var gravedad by remember { mutableStateOf("MEDIA") }
@@ -215,21 +207,30 @@ private fun SeccionIncidenciasPrevencionista(
             if (error != null) {
                 Text(text = error!!, color = MaterialTheme.colorScheme.error)
             }
+            Text("Faena: ${faenas.firstOrNull()?.nombre ?: "Sin faenas disponibles"}")
             Button(
+                enabled = !guardando && faenas.isNotEmpty(),
                 onClick = {
                     if (titulo.isBlank() || descripcion.isBlank()) {
                         error = "Completa título y descripción."
                     } else {
-                        onRegistrar(
-                            IncidenciaLocalPreview(
-                                titulo = titulo.trim(),
-                                gravedad = gravedad,
-                                faenaNombre = faenas.firstOrNull()?.nombre ?: "Faena general",
-                                descripcion = descripcion.trim()
-                            )
-                        )
-                        titulo = ""
-                        descripcion = ""
+                        val faena = faenas.firstOrNull() ?: return@Button
+                        val nueva = Incidencia(faenaId = faena.id, reportadaPor = usuarioId,
+                            titulo = titulo.trim(), gravedad = gravedad, descripcion = descripcion.trim())
+                        guardando = true
+                        scope.launch {
+                            try {
+                                onRegistrar(nueva)
+                                titulo = ""
+                                descripcion = ""
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: android.database.SQLException) {
+                                error = "No se pudo guardar la incidencia."
+                            } finally {
+                                guardando = false
+                            }
+                        }
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = VerdePrincipal),
@@ -253,7 +254,7 @@ private fun SeccionIncidenciasPrevencionista(
                         color = BosqueProfundo
                     )
                     Text(
-                        text = "Faena: ${item.faenaNombre}",
+                        text = "Faena: ${faenas.find { it.id == item.faenaId }?.nombre ?: item.faenaId}",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextoSecundario
                     )

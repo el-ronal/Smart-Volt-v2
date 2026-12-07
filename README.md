@@ -9,6 +9,22 @@ Smart-Volt es una aplicación Android nativa que permite a los operarios registr
 
 ---
 
+## Elegir el modo en Android Studio
+
+Abre la carpeta que contiene `settings.gradle.kts`. Ejecuta la variante `debug`. El login recuerda el último modo seleccionado al intentar ingresar.
+
+* **Modo local** funciona con el backend apagado. En una instalación nueva usa `AD-001` y `123456`, crea una faena, asigna un operario y vuelve a abrir la app. Puedes comprobar la persistencia en Database Inspector, en `smart_volt_local.db`. La cuenta local de prevención es `PR-001` con la misma clave de demostración.
+* **Nube Railway** requiere iniciar sesión con internet. Agrega `smartVoltRailwayUrl=https://TU-BACKEND.up.railway.app` a `local.properties` junto a las propiedades existentes, sincroniza Gradle y vuelve a ejecutar la aplicación. Usa una cuenta creada en PostgreSQL. La app consulta el directorio del servidor y conserva su copia en una base Room independiente.
+* Para probar la separación, crea una faena en modo local, cambia a Railway desde el login y verifica la lista con una cuenta administradora. Al regresar al modo local, la faena sigue allí. La app nunca exporta automáticamente la base local.
+
+## Preparar Railway
+
+1. Crea PostgreSQL y el servicio del backend en el mismo proyecto. Selecciona como raíz del servicio la carpeta `backend` (incluye el prefijo de la carpeta del proyecto si corresponde). Allí está el Dockerfile con Java 21.
+2. En el servicio del backend define `SPRING_PROFILES_ACTIVE=prod`. Crea referencias a `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` y `PGPASSWORD` del servicio PostgreSQL. Usa el host interno. El servidor lee el puerto HTTP desde `PORT`.
+3. Genera un dominio HTTPS para el backend. Abre `/api/health` y comprueba que devuelve `{"status":"UP"}`.
+4. En una base nueva, crea la primera cuenta administradora en PostgreSQL. Con una conexión administrativa, usa parámetros para insertar en `usuarios` los campos `id`, `nombre_completo`, `cargo`, `rol` (`ADMINISTRADOR`) y `contrasena_hash` (hash BCrypt de una clave propia). El perfil de producción nunca carga las cuentas de demostración del teléfono.
+5. Con la cuenta de Railway, crea una faena y un operario desde Android. Verifica en Swagger o en PostgreSQL que aparecen. Para demostrar la cola, inicia sesión online como operario, marca sin internet en su faena y recupera la red. Compara el UUID en el historial local con `GET /api/marcaciones`. El modo local no programa envíos. Las incidencias de seguridad del panel de prevención se guardan en Room.
+
 ## 📑 Contenido
 
 - [Funcionalidades](#-funcionalidades)
@@ -206,7 +222,7 @@ Esto es un prototipo y conviene ser transparentes:
 - **La baliza Bluetooth es simulada.** El Bluetooth del teléfono se verifica de verdad, pero no se escanea ninguna baliza BLE física. Por eso la entrada no acredita presencia vía Bluetooth.
 - `Location.isMock` **no detecta todos los tipos de suplantación de GPS**.
 - Si el dispositivo no tiene adaptador, **Simular Bluetooth** permite probar ambas marcaciones. Si la faena de entrada ya no está disponible, el operario puede solicitar una justificación desde Historial.
-- Android guarda las marcaciones en el dispositivo y las envía cuando recupera la conexión. Las justificaciones todavía se revisan en la base local.
+- En modo Railway, Android guarda las marcaciones en el dispositivo y las envía cuando recupera la conexión. Las justificaciones todavía se revisan en la base local.
 - En instalaciones anteriores, `asistencia_faena_db` permanece en el dispositivo. La app usa la nueva base y empieza con los datos de demostración.
 
 ### 🔭 Próximos pasos
@@ -270,15 +286,6 @@ El perfil `local` escucha en `0.0.0.0:8080` y usa una base H2 persistente en `ba
 Antes de enviar el ejemplo, asigna la faena al operario y usa la hora real de su jornada. Si la faena no corresponde al operario, la API devuelve `422`. La primera recepción válida devuelve `201`. Un reintento con el mismo UUID y los mismos datos devuelve el registro original con `200`. Si el UUID ya corresponde a otra marcación, responde `409`.
 
 Abre [http://127.0.0.1:8080/api/marcaciones](http://127.0.0.1:8080/api/marcaciones) para consultar en JSON las marcaciones del operario autenticado, de la más reciente a la más antigua.
-
-### Probar la sincronización en Android
-
-1. Ejecuta el backend y abre la variante **debug** de Android en el emulador. Esa variante se conecta a `http://10.0.2.2:8080`.
-2. Inicia sesión como `OP-001` con el servidor disponible. Android obtiene un token de envío y lo cifra en el dispositivo. Para la demo, usa una de las dos faenas iniciales del backend.
-3. Asigna primero una faena al operario desde la cuenta administradora. Para probar el GPS real, usa un teléfono cerca de la faena y una URL HTTPS accesible. El emulador sirve para probar la API y la cola con datos de prueba. En el teléfono, desactiva internet y registra la marcación. En **Historial** se indica que el envío está pendiente.
-4. Sal de la app hacia el inicio de Android y reactiva la conexión. WorkManager reintenta en segundo plano. Al volver a **Historial**, las marcaciones confirmadas aparecen como sincronizadas. El listado del navegador conserva una sola copia por UUID.
-
-Si no hay una sesión de envío válida, vuelve a iniciar sesión con el servidor disponible. Si un dato requiere revisión, la marcación sigue visible en el historial. La variante **release** admite una dirección HTTPS configurada con `-PsmartVoltApiUrl=https://tu-servidor`.
 
 ## 👥 Equipo
 

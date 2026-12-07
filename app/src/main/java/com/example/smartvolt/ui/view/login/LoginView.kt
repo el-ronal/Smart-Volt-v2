@@ -1,5 +1,8 @@
 package com.example.smartvolt.ui.view.login
 
+import com.example.smartvolt.datos.remoto.ModoConexion
+
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -160,6 +163,22 @@ fun LoginView(
                         ),
                         keyboardActions = KeyboardActions(onDone = { iniciarSesion() }),
                         colors = smartVoltTextFieldColors()
+                    )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (modo in ModoConexion.values()) {
+                            FilterChip(
+                                selected = estado.modoConexion == modo,
+                                enabled = !estado.cargando,
+                                onClick = { viewModel.cambiarModoConexion(modo) },
+                                label = { Text(if (modo == ModoConexion.LOCAL) "Modo local" else "Nube Railway") }
+                            )
+                        }
+                    }
+                    Text(
+                        if (estado.modoConexion == ModoConexion.LOCAL) "Datos guardados en este dispositivo."
+                        else "Inicia sesión con tu cuenta del servidor.",
+                        style = MaterialTheme.typography.bodySmall
                     )
 
                     estado.mensajeError?.let { error ->
