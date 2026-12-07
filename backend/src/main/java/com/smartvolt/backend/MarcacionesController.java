@@ -58,14 +58,32 @@ class MarcacionesController {
     @Transactional
     @PostMapping(path = "/api/marcaciones", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<Marcacion> registrar(@Valid @RequestBody Solicitud solicitud, Principal usuario) {
+        jdbc.sql("SELECT id FROM usuarios WHERE id = :id FOR UPDATE")
+                .param("id", usuario.getName()).query(String.class).optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+
         var existente = buscar(solicitud.uuid());
         if (existente != null) {
             return confirmarReintento(existente, solicitud, usuario.getName());
         }
 
-        // La salida conserva la faena de la entrada aunque la asignación haya terminado.
-        long fechaAsignacion = solicitud.tipo() == Tipo.ENTRADA
-                ? solicitud.fechaHora() : solicitud.jornada();
+        if (solicitud.tipo() == Tipo.ENTRADA && !solicitud.fechaHora().equals(solicitud.jornada())) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "La entrada debe iniciar su jornada.");
+        }
+        if (solicitud.tipo() == Tipo.SALIDA) {
+            boolean entradaExiste = jdbc.sql("""
+                    SELECT COUNT(*) FROM marcaciones
+                    WHERE usuario_id = :usuario AND jornada = :jornada
+                      AND tipo = 'ENTRADA' AND faena_id = :faena
+                    """).param("usuario", usuario.getName())
+                    .param("jornada", solicitud.jornada()).param("faena", solicitud.faenaId())
+                    .query(Long.class).single() == 1;
+            if (!entradaExiste || solicitud.fechaHora() <= solicitud.jornada()) {
+                throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        "La salida debe corresponder a una entrada previa de la misma jornada y faena.");
+            }
+        }
         boolean faenaAsignada = jdbc.sql("""
                 SELECT COUNT(*) FROM asignaciones_faena
                 WHERE usuario_id = :usuario AND faena_id = :faena
@@ -73,7 +91,7 @@ class MarcacionesController {
                 """)
                 .param("usuario", usuario.getName())
                 .param("faena", solicitud.faenaId())
-                .param("fecha", fechaAsignacion)
+                .param("fecha", solicitud.jornada())
                 .query(Long.class)
                 .single() > 0;
         if (!faenaAsignada) {
@@ -98,9 +116,10 @@ class MarcacionesController {
                 .update();
 
         Marcacion guardada = buscar(solicitud.uuid());
-        return insertadas == 1
-                ? ResponseEntity.status(HttpStatus.CREATED).body(guardada)
-                : confirmarReintento(guardada, solicitud, usuario.getName());
+        if (insertadas == 1) return ResponseEntity.status(HttpStatus.CREATED).body(guardada);
+        if (guardada != null) return confirmarReintento(guardada, solicitud, usuario.getName());
+        throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Ya existe una marcación de este tipo en esa jornada.");
     }
 
     private ResponseEntity<Marcacion> confirmarReintento(Marcacion guardada, Solicitud solicitud, String usuarioId) {

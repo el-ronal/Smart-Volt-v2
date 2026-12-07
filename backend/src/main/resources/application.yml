@@ -12,6 +12,6 @@ spring:
 
 server:
   port: ${PORT:8080}
-  address: ${SMARTVOLT_BIND_ADDRESS:127.0.0.1}
+  address: ${SMARTVOLT_BIND_ADDRESS:0.0.0.0}
   error:
     include-message: never

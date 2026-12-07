@@ -46,6 +46,20 @@ class DirectorioController {
         return directorio(principal.getName());
     }
 
+    @GetMapping("/api/usuarios")
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    List<UsuarioDirectorio> listarUsuarios(Principal principal) {
+        exigirAdministrador(principal);
+        return directorio(principal.getName()).usuarios();
+    }
+
+    @GetMapping("/api/faenas")
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    List<FaenaDirectorio> listarFaenas(Principal principal) {
+        exigirAdministrador(principal);
+        return directorio(principal.getName()).faenas();
+    }
+
     @PostMapping("/api/admin/usuarios")
     @Transactional
     Directorio crearUsuario(@Valid @RequestBody UsuarioNuevo nuevo, Principal principal) {
@@ -171,6 +185,14 @@ class DirectorioController {
         return directorio(principal.getName());
     }
 
+    @DeleteMapping("/api/admin/faenas/{id}")
+    @Transactional
+    Directorio archivarFaena(@PathVariable long id, Principal principal) {
+        bloquearFaena(id);
+        jdbc.sql("UPDATE faenas SET activa = FALSE WHERE id = :id").param("id", id).update();
+        return directorio(principal.getName());
+    }
+
     @PutMapping("/api/admin/faenas/{id}/estado")
     @Transactional
     Directorio estadoFaena(@PathVariable long id, @Valid @RequestBody Estado estado, Principal principal) {
@@ -178,6 +200,15 @@ class DirectorioController {
         jdbc.sql("UPDATE faenas SET activa = :activa WHERE id = :id")
                 .param("id", id).param("activa", estado.activo()).update();
         return directorio(principal.getName());
+    }
+
+    private void exigirAdministrador(Principal principal) {
+        String rol = jdbc.sql("SELECT rol FROM usuarios WHERE id = :id AND activo = TRUE AND archivado = FALSE")
+                .param("id", principal.getName()).query(String.class).optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        if (!rol.equals("ADMINISTRADOR")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Se requiere rol administrador.");
+        }
     }
 
     private Directorio directorio(String id) {

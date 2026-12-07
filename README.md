@@ -3,7 +3,7 @@
 
 **Control de asistencia en faena con validación de ubicación GPS y Bluetooth.**
 
-Smart-Volt es una aplicación Android nativa que permite a los operarios registrar su entrada y salida de una faena, a los supervisores monitorear a su equipo y a los administradores gestionar usuarios y faenas. La entrada requiere Bluetooth, una baliza de demostración y GPS dentro del radio de la faena. La salida conserva la faena de entrada y se guarda directamente.
+Smart-Volt es una aplicación Android nativa que permite a los operarios registrar su entrada y salida de una faena, a los supervisores monitorear a su equipo y a los administradores gestionar usuarios y faenas. La entrada requiere Bluetooth, una baliza de demostración y GPS dentro del radio de la faena. La salida conserva la faena de entrada y se guarda directamente. El servidor permite una entrada y una salida por operario y jornada.
 
 > ⚠️ **Proyecto académico / prototipo.** La baliza Bluetooth es **simulada** (ver [Alcance y limitaciones](#-alcance-y-limitaciones)). No debe usarse como sistema certificado de asistencia.
 
@@ -201,6 +201,30 @@ Esto es un prototipo y conviene ser transparentes:
 - Reportes exportables (PDF / Excel) para supervisores.
 - Unificar la política de contraseñas entre login y gestión de usuarios.
 
+## API REST
+
+Android usa Retrofit para comunicarse con Spring Boot. El directorio entrega usuarios, faenas y asignaciones vigentes. Los endpoints administrativos requieren cuenta de administrador. DELETE archiva usuarios y desactiva faenas para conservar el historial y sus relaciones.
+
+| Método | Ruta | Uso |
+| --- | --- | --- |
+| POST | `/api/sesion` | Inicia sesión con Basic Auth y devuelve el directorio |
+| GET | `/api/health` | Comprueba que la API está disponible para la plataforma |
+| GET | `/api/directorio` | Obtiene el catálogo visible según el rol |
+| GET | `/api/usuarios` | Lista usuarios para el administrador |
+| POST | `/api/admin/usuarios` | Crea usuario |
+| PUT | `/api/admin/usuarios/{id}` | Edita los datos del usuario |
+| PUT | `/api/admin/usuarios/{id}/estado` | Activa o desactiva usuario |
+| DELETE | `/api/admin/usuarios/{id}` | Archiva usuario sin borrar el historial |
+| GET | `/api/faenas` | Lista faenas para el administrador |
+| POST | `/api/admin/faenas` | Crea faena |
+| PUT | `/api/admin/faenas/{id}` | Edita faena |
+| PUT | `/api/admin/faenas/{id}/estado` | Activa o desactiva faena |
+| DELETE | `/api/admin/faenas/{id}` | Desactiva faena y conserva asistencias anteriores |
+| POST | `/api/marcaciones` | Registra o reintenta marcación mediante UUID |
+| GET | `/api/marcaciones` | Lista el historial del operario autenticado |
+
+La API rechaza entradas repetidas del mismo operario, jornada y tipo, aunque el teléfono genere otro UUID. El UUID permite reintentar la misma petición si se corta la conexión sin crear copias. La salida requiere una entrada previa de la misma jornada y faena. HTTP 409 indica duplicado o conflicto y 422 indica datos o asignación inválidos.
+
 ## Backend local
 
 Desde la raíz del proyecto, con JDK 21 disponible para el backend. En Linux o macOS:
@@ -211,7 +235,7 @@ Desde la raíz del proyecto, con JDK 21 disponible para el backend. En Linux o m
 
 En Windows usa `gradlew.bat -p backend bootRun`.
 
-El perfil `local` escucha en `127.0.0.1:8080` y usa una base H2 persistente en `backend/data`. La cuenta de prueba `OP-001` usa la contraseña `123456`. El perfil `postgres` se activa con `SPRING_PROFILES_ACTIVE=postgres` y recibe la conexión mediante `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`. Ese perfil requiere usuarios y faenas propios. Para acceder fuera del entorno local, configura HTTPS antes de habilitar el acceso.
+El perfil `local` escucha en `0.0.0.0:8080` y usa una base H2 persistente en `backend/data`. La cuenta de prueba `OP-001` usa la contraseña `123456`. El perfil `postgres` se activa con `SPRING_PROFILES_ACTIVE=postgres` y recibe la conexión mediante `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`. Ese perfil requiere usuarios y faenas propios. Para Railway o Render configura Java 21, `SPRING_PROFILES_ACTIVE=postgres`, `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`. La plataforma asigna `PORT` automáticamente. Configura `SMARTVOLT_BIND_ADDRESS=0.0.0.0` y usa `/api/health` como ruta de comprobación de disponibilidad. En Supabase copia la cadena JDBC de PostgreSQL con el host y puerto que indica el proyecto. Para acceder fuera del entorno local, configura HTTPS antes de habilitar el acceso.
 
 `POST /api/marcaciones` usa autenticación HTTP Basic y toma el ID del operario de la cuenta autenticada. `fechaHora` es la hora original en milisegundos Unix. `jornada` usa el mismo formato y el mismo valor para la entrada y la salida de una jornada.
 

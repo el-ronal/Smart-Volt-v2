@@ -71,7 +71,8 @@ class SesionesEnvio {
                 String autorizacion = req.getHeader("Authorization");
                 String ruta = req.getServletPath();
                 boolean envio = "POST".equals(req.getMethod()) && "/api/marcaciones".equals(ruta);
-                if (autorizacion != null && (envio || "/api/directorio".equals(ruta) || ruta.startsWith("/api/admin/"))) {
+                if (autorizacion != null && (envio || "/api/directorio".equals(ruta) || "/api/usuarios".equals(ruta)
+                        || "/api/faenas".equals(ruta) || ruta.startsWith("/api/admin/"))) {
                     var credencial = TOKEN.matcher(autorizacion);
                     if (credencial.matches()) {
                         autenticar(credencial.group(1), envio);

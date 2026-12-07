@@ -14,6 +14,12 @@ internal interface ApiDirectorio {
     @POST("api/sesion")
     suspend fun iniciar(@Header("Authorization") auth: String): Response<SesionDirectorio>
 
+    @GET("api/usuarios")
+    suspend fun listarUsuarios(@Header("Authorization") auth: String): Response<List<UsuarioDirectorio>>
+
+    @GET("api/faenas")
+    suspend fun listarFaenas(@Header("Authorization") auth: String): Response<List<FaenaDirectorio>>
+
     @GET("api/directorio")
     suspend fun consultar(@Header("Authorization") auth: String): Response<Directorio>
 
@@ -37,6 +43,9 @@ internal interface ApiDirectorio {
 
     @PUT("api/admin/faenas/{id}")
     suspend fun editarFaena(@Header("Authorization") auth: String, @Path("id") id: Long, @Body datos: DatosFaena): Response<Directorio>
+
+    @DELETE("api/admin/faenas/{id}")
+    suspend fun archivarFaena(@Header("Authorization") auth: String, @Path("id") id: Long): Response<Directorio>
 
     @PUT("api/admin/faenas/{id}/estado")
     suspend fun estadoFaena(@Header("Authorization") auth: String, @Path("id") id: Long, @Body estado: Estado): Response<Directorio>

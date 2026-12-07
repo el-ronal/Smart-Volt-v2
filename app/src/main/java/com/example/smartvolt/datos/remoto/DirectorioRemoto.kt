@@ -107,6 +107,9 @@ class DirectorioRemoto private constructor(
     suspend fun editarFaena(admin: String, faena: Faena) =
         administrar(admin) { auth -> api.editarFaena(auth, idServidor(faena.id), datos(faena)) }
 
+    suspend fun archivarFaena(admin: String, localId: Long) =
+        administrar(admin) { auth -> api.archivarFaena(auth, idServidor(localId)) }
+
     suspend fun estadoFaena(admin: String, localId: Long, activa: Boolean) =
         administrar(admin) { auth -> api.estadoFaena(auth, idServidor(localId), Estado(activa)) }
 

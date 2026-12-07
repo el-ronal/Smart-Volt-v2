@@ -47,6 +47,28 @@ CREATE TABLE IF NOT EXISTS marcaciones (
     recibida_en BIGINT NOT NULL
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS marcacion_unica_por_jornada
+    ON marcaciones(usuario_id, jornada, tipo);
+
+CREATE TABLE IF NOT EXISTS incidencias_asistencia (
+    uuid UUID PRIMARY KEY,
+    usuario_id VARCHAR(40) NOT NULL REFERENCES usuarios(id),
+    faena_id BIGINT REFERENCES faenas(id),
+    marcacion_uuid UUID REFERENCES marcaciones(uuid),
+    jornada BIGINT NOT NULL CHECK (jornada > 0),
+    tipo VARCHAR(7) NOT NULL CHECK (tipo IN ('ENTRADA', 'SALIDA')),
+    hora_propuesta BIGINT NOT NULL CHECK (hora_propuesta > 0),
+    motivo VARCHAR(1000) NOT NULL,
+    estado VARCHAR(10) NOT NULL CHECK (estado IN ('PENDIENTE', 'ACEPTADA', 'RECHAZADA')),
+    supervisor_id VARCHAR(40) REFERENCES usuarios(id),
+    fecha_solicitud BIGINT NOT NULL,
+    fecha_revision BIGINT,
+    motivo_rechazo VARCHAR(1000)
+);
+
+CREATE INDEX IF NOT EXISTS incidencias_por_usuario
+    ON incidencias_asistencia(usuario_id, jornada);
+
 CREATE TABLE IF NOT EXISTS sesiones_envio (
     token_hash VARCHAR(64) PRIMARY KEY,
     usuario_id VARCHAR(40) NOT NULL REFERENCES usuarios(id),

@@ -28,9 +28,11 @@ class Seguridad {
                 .httpBasic(Customizer.withDefaults())
                 .addFilterBefore(sesiones.filtro(), BasicAuthenticationFilter.class)
                 .authorizeHttpRequests(access -> access
+                        .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/sesion").hasAnyRole("ADMINISTRADOR", "SUPERVISOR", "OPERARIO")
                         .requestMatchers(HttpMethod.GET, "/api/directorio").hasAnyRole("ADMINISTRADOR", "SUPERVISOR", "OPERARIO")
+                        .requestMatchers(HttpMethod.GET, "/api/usuarios", "/api/faenas").hasRole("ADMINISTRADOR")
                         .requestMatchers("/api/admin/**").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.GET, "/api/marcaciones").hasRole("OPERARIO")
                         .requestMatchers(HttpMethod.POST, "/api/sesiones-envio").hasRole("OPERARIO")
