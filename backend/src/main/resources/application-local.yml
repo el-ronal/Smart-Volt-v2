@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: "jdbc:h2:file:./data/smartvolt;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;WRITE_DELAY=0"
+    username: sa
+    password: ""

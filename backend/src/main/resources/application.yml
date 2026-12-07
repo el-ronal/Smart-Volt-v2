@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: smartvolt-backend
+  profiles:
+    default: local
+  sql:
+    init:
+      mode: always
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: ${PORT:8080}
+  address: ${SMARTVOLT_BIND_ADDRESS:127.0.0.1}
+  error:
+    include-message: never
