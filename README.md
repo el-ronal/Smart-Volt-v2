@@ -3,7 +3,7 @@
 
 **Control de asistencia en faena con validación de ubicación GPS y Bluetooth.**
 
-Smart-Volt es una aplicación Android nativa que permite a los operarios registrar su entrada y salida de una faena, a los supervisores monitorear a su equipo y a los administradores gestionar usuarios y faenas. Para registrar **entrada y salida** se requiere Bluetooth, una baliza de demostración y GPS dentro del radio de la faena.
+Smart-Volt es una aplicación Android nativa que permite a los operarios registrar su entrada y salida de una faena, a los supervisores monitorear a su equipo y a los administradores gestionar usuarios y faenas. La entrada requiere Bluetooth, una baliza de demostración y GPS dentro del radio de la faena. La salida conserva la faena de entrada y se guarda directamente.
 
 > ⚠️ **Proyecto académico / prototipo.** La baliza Bluetooth es **simulada** (ver [Alcance y limitaciones](#-alcance-y-limitaciones)). No debe usarse como sistema certificado de asistencia.
 
@@ -48,7 +48,7 @@ Smart-Volt es una aplicación Android nativa que permite a los operarios registr
 
 ## 🛰️ Cómo funciona la validación de asistencia
 
-Para habilitar **Registrar entrada** o **Registrar salida** deben cumplirse **todas** estas condiciones:
+Para habilitar **Registrar entrada** deben cumplirse **todas** estas condiciones:
 
 1. ✅ El operario tiene una **faena activa** asignada y con coordenadas configuradas.
 2. ✅ **Bluetooth** del teléfono encendido (con permiso `BLUETOOTH_CONNECT` en Android 12+).
@@ -109,17 +109,19 @@ El flujo es **Vista (Compose) → ViewModel → Repositorio → DAO → Room**, 
 
 ## 🗄️ Base de datos
 
-Room con **3 tablas** (versión actual: **8**), esquema exportado en `app/schemas/`.
+Room con **5 tablas** (versión actual: **1** de la nueva base local), esquema exportado en `app/schemas/`.
 
 | Tabla | Descripción | Campos principales |
 | --- | --- | --- |
 | `usuarios` | Trabajadores del sistema | `id` (PK), `contrasenaHash`, `nombreCompleto`, `cargo`, `rol`, `activo`, `supervisorId`, `faenaId` |
 | `faenas` | Lugares de trabajo | `id` (PK), `nombre`, `ubicacion`, `descripcion`, `fechaInicio`, `fechaTermino`, `activa`, `latitud`, `longitud` |
-| `asistencias` | Marcaciones | `id` (PK), `usuarioId` (FK → usuarios, `CASCADE`), `fechaHora`, `tipo`, `metodoRegistro` |
+| `asistencias` | Marcaciones | `usuarioId`, `fechaHora`, `tipo`, `asignacionId`, `uuid`, `jornada`, `estadoSincronizacion` |
+| `asignaciones_faena` | Historial de faenas del operario | `usuarioId`, `faenaId`, `inicio`, `fin` |
+| `incidencias_asistencia` | Solicitudes y decisiones locales | `usuarioId`, `jornada`, `marcacionId`, `horaPropuesta`, `estado`, `supervisorId` |
 
 - Las contraseñas **nunca se guardan en texto plano**: se almacena un hash con formato `v2$algoritmo$iteraciones$sal$hash`.
 - La base local `smart_volt_local.db` empieza en la versión 1 y carga las faenas y los usuarios de demostración al crearse. Las cuentas y faenas que se editen o eliminen después conservan esos cambios al reiniciar.
-- Las marcaciones se guardan como `DEMO_BLE_GPS` o `DEMO_BLE_SIMULADO_GPS`, según se haya usado un adaptador Bluetooth real o simulado.
+- Las entradas identifican si se usó Bluetooth real o simulado. Las salidas normales llevan el método `SALIDA`. Las marcaciones agregadas tras una aprobación llevan `JUSTIFICACION`.
 
 ### Faenas iniciales de prueba
 
@@ -132,7 +134,7 @@ Room con **3 tablas** (versión actual: **8**), esquema exportado en `app/schema
 
 ### Requisitos
 
-- Android Studio (versión reciente compatible con AGP 9.x) y JDK 11 o superior
+- Android Studio (versión reciente compatible con AGP 9.x) y JDK 25 para ejecutar Gradle
 - **Teléfono Android físico** con Bluetooth y GPS (recomendado probar al aire libre)
 
 ### Pasos
@@ -147,13 +149,13 @@ Room con **3 tablas** (versión actual: **8**), esquema exportado en `app/schema
 
 ### Probar el registro de entrada
 
-1. Inicia sesión como **administrador** → **Gestión de usuarios** → asigna una de las faenas iniciales al operario.
+1. Inicia sesión como **administrador** → **Faenas** → asigna una de las faenas iniciales al operario.
 2. Cierra sesión e ingresa como **operario** → **Control de asistencia**.
 3. Pulsa **Activar / comprobar Bluetooth** y acepta los permisos.
 4. Activa **Simular baliza detectada**.
 5. Pulsa **Activar / comprobar ubicación** y concede ubicación **precisa**.
 6. Si estás a menos de 100 m de la faena, pulsa **Registrar entrada**.
-7. Revisa el resultado en **Historial**. Para **Registrar salida**, vuelve a comprobar Bluetooth, la baliza de demostración y el GPS en la faena de entrada.
+7. Revisa el resultado en **Historial**. Pulsa **Registrar salida** para cerrar la jornada en esa misma faena.
 
 > 💡 En un **emulador** la ubicación inyectada es marcada como simulada por Android y **la app la rechaza a propósito**. Para probar el flujo exitoso usa un teléfono físico cerca de las coordenadas de la faena, o edita la faena con las coordenadas de donde estés.
 
@@ -201,11 +203,13 @@ Esto es un prototipo y conviene ser transparentes:
 
 ## Backend local
 
-Desde la raíz del proyecto, con Java 21:
+Desde la raíz del proyecto, con JDK 21 disponible para el backend. En Linux o macOS:
 
-```powershell
-.\gradlew.bat -p backend bootRun
+```sh
+./gradlew -p backend bootRun
 ```
+
+En Windows usa `gradlew.bat -p backend bootRun`.
 
 El perfil `local` escucha en `127.0.0.1:8080` y usa una base H2 persistente en `backend/data`. La cuenta de prueba `OP-001` usa la contraseña `123456`. El perfil `postgres` se activa con `SPRING_PROFILES_ACTIVE=postgres` y recibe la conexión mediante `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`. Ese perfil requiere usuarios y faenas propios. Para acceder fuera del entorno local, configura HTTPS antes de habilitar el acceso.
 
@@ -222,7 +226,7 @@ El perfil `local` escucha en `127.0.0.1:8080` y usa una base H2 persistente en `
 }
 ```
 
-La primera recepción devuelve `201`. Un reintento con el mismo UUID y los mismos datos devuelve el registro original con `200`. Si el UUID ya corresponde a otra marcación, responde `409`.
+Antes de enviar el ejemplo, asigna la faena al operario y usa la hora real de su jornada. Si la faena no corresponde al operario, la API devuelve `422`. La primera recepción válida devuelve `201`. Un reintento con el mismo UUID y los mismos datos devuelve el registro original con `200`. Si el UUID ya corresponde a otra marcación, responde `409`.
 
 Abre [http://127.0.0.1:8080/api/marcaciones](http://127.0.0.1:8080/api/marcaciones) para consultar en JSON las marcaciones del operario autenticado, de la más reciente a la más antigua.
 
@@ -230,7 +234,7 @@ Abre [http://127.0.0.1:8080/api/marcaciones](http://127.0.0.1:8080/api/marcacion
 
 1. Ejecuta el backend y abre la variante **debug** de Android en el emulador. Esa variante se conecta a `http://10.0.2.2:8080`.
 2. Inicia sesión como `OP-001` con el servidor disponible. Android obtiene un token de envío y lo cifra en el dispositivo. Para la demo, usa una de las dos faenas iniciales del backend.
-3. Desactiva la conexión y registra una entrada y una salida. En **Historial** aparecen como pendientes.
+3. Asigna primero una faena al operario desde la cuenta administradora. Para probar el GPS real, usa un teléfono cerca de la faena y una URL HTTPS accesible. El emulador sirve para probar la API y la cola con datos de prueba. En el teléfono, desactiva internet y registra la marcación. En **Historial** se indica que el envío está pendiente.
 4. Sal de la app hacia el inicio de Android y reactiva la conexión. WorkManager reintenta en segundo plano. Al volver a **Historial**, las marcaciones confirmadas aparecen como sincronizadas. El listado del navegador conserva una sola copia por UUID.
 
 Si no hay una sesión de envío válida, vuelve a iniciar sesión con el servidor disponible. Si un dato requiere revisión, la marcación sigue visible en el historial. La variante **release** admite una dirección HTTPS configurada con `-PsmartVoltApiUrl=https://tu-servidor`.

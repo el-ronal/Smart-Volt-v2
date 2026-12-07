@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -21,13 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.example.smartvolt.datos.local.dao.FaenaDAO
 import com.example.smartvolt.modelo.Asistencia
-import kotlinx.coroutines.flow.flowOf
 import com.example.smartvolt.modelo.Faena
 import com.example.smartvolt.viewmodel.AsistenciaViewModel
 import java.text.SimpleDateFormat
@@ -37,8 +35,7 @@ import java.util.Locale
 @Composable
 fun AsistenciaOperarioView(
     viewModel: AsistenciaViewModel,
-    faena: Faena?,
-    faenaDAO: FaenaDAO
+    faena: Faena?
 ) {
 
     val estado by viewModel.uiState.collectAsState()
@@ -52,13 +49,6 @@ fun AsistenciaOperarioView(
         jornadaIniciada -> "JORNADA EN CURSO"
         else -> "JORNADA FINALIZADA"
     }
-
-    val tipoMarcacion = if (jornadaIniciada) "SALIDA" else "ENTRADA"
-    val asignacionJornada = ultimaAsistencia?.asignacionId.takeIf { jornadaIniciada }
-    val faenaJornada by remember(faenaDAO, asignacionJornada) {
-        asignacionJornada?.let(faenaDAO::observarFaenaDeAsignacion) ?: flowOf(null)
-    }.collectAsState(initial = null)
-    val faenaValidacion = if (jornadaIniciada) faenaJornada else faena
 
     val colorEstado = when {
         ultimaAsistencia == null -> Color(0xFF718078)
@@ -174,20 +164,27 @@ fun AsistenciaOperarioView(
                     }
                 }
 
-                key(tipoMarcacion, ultimaAsistencia?.id, faenaValidacion) {
-                    ValidacionEntradaView(
-                        faena = faenaValidacion,
-                        tipoMarcacion = tipoMarcacion,
-                        ocupado = estado.cargando,
-                        onValidada = { bluetoothSimulado ->
-                            viewModel.registrarMarcacion(
-                                marcacionValidada = true,
-                                tipoEsperado = tipoMarcacion,
-                                faenaValidadaId = faenaValidacion?.id,
-                                bluetoothSimulado = bluetoothSimulado
-                            )
-                        }
-                    )
+                if (jornadaIniciada) {
+                    Button(
+                        onClick = { viewModel.registrarMarcacion(tipoEsperado = "SALIDA") },
+                        enabled = !estado.cargando
+                    ) { Text("Registrar salida") }
+                } else {
+                    key(ultimaAsistencia?.id, faena) {
+                        ValidacionEntradaView(
+                            faena = faena,
+                            tipoMarcacion = "ENTRADA",
+                            ocupado = estado.cargando,
+                            onValidada = { bluetoothSimulado ->
+                                viewModel.registrarMarcacion(
+                                    marcacionValidada = true,
+                                    tipoEsperado = "ENTRADA",
+                                    faenaValidadaId = faena?.id,
+                                    bluetoothSimulado = bluetoothSimulado
+                                )
+                            }
+                        )
+                    }
                 }
 
                 estado.mensaje?.let { mensaje ->
@@ -327,7 +324,9 @@ private fun TarjetaMarcacion(
                 )
                 if (asistencia.metodoRegistro.startsWith("DEMO")) {
                     Text(
-                        if (asistencia.metodoRegistro == "DEMO_BLE_SIMULADO_GPS") {
+                        if (asistencia.metodoRegistro == "SALIDA") {
+                            "Cierre de jornada"
+                        } else if (asistencia.metodoRegistro == "DEMO_BLE_SIMULADO_GPS") {
                             "Bluetooth simulado · GPS validado"
                         } else {
                             "Baliza de demostración · GPS validado"

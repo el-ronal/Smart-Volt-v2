@@ -215,10 +215,10 @@ interface AsistenciaDAO {
     }
 
     @Query("""
-        SELECT a.* FROM asignaciones_faena a JOIN faenas f ON f.id = a.faenaId
+        SELECT a.* FROM asignaciones_faena a
         JOIN usuarios u ON u.id = a.usuarioId
         WHERE a.id = :asignacionId AND a.usuarioId = :usuarioId
-          AND f.activa = 1 AND u.activo = 1 AND u.rol = 'OPERARIO'
+          AND u.activo = 1 AND u.rol = 'OPERARIO'
     """)
     suspend fun obtenerAsignacionParaSalida(asignacionId: Long?, usuarioId: String): AsignacionFaena?
 
@@ -246,7 +246,13 @@ interface AsistenciaDAO {
             throw IllegalStateException("La jornada cambió de estado. Vuelve a revisar la marcación.")
         }
 
-        check(marcacionValidada) { "Verifica Bluetooth y GPS antes de registrar la marcación." }
+        check(esOperarioActivo(usuarioId)) { "La cuenta del operario está inactiva." }
+        check(ultima == null || fechaHora >= ultima.fechaHora) {
+            "Revisa la fecha y hora del teléfono antes de marcar."
+        }
+        if (tipo == "ENTRADA") {
+            check(marcacionValidada) { "Verifica Bluetooth y GPS antes de registrar la entrada." }
+        }
 
         val asignacion = if (tipo == "ENTRADA") {
             checkNotNull(obtenerAsignacionActiva(usuarioId)) { "Necesitas una faena activa para marcar." }
@@ -255,7 +261,7 @@ interface AsistenciaDAO {
                 "La faena de entrada no está disponible. Solicita una justificación en Historial."
             }
         }
-        check(asignacion.faenaId == faenaValidadaId) {
+        check(tipo == "SALIDA" || asignacion.faenaId == faenaValidadaId) {
             "La faena de la marcación cambió. Vuelve a verificar la ubicación."
         }
         val asistencia = Asistencia(
@@ -263,6 +269,7 @@ interface AsistenciaDAO {
             fechaHora = fechaHora,
             tipo = tipo,
             metodoRegistro = when {
+                tipo == "SALIDA" -> "SALIDA"
                 bluetoothSimulado -> "DEMO_BLE_SIMULADO_GPS"
                 else -> "DEMO_BLE_GPS"
             },

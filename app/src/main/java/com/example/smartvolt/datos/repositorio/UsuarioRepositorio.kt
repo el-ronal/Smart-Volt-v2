@@ -2,6 +2,7 @@
 package com.example.smartvolt.datos.repositorio
 
 import com.example.smartvolt.datos.local.dao.UsuarioDAO
+import com.example.smartvolt.datos.seguridad.GestorContrasenas
 import com.example.smartvolt.datos.remoto.DirectorioRemoto
 import com.example.smartvolt.modelo.Usuario
 import kotlinx.coroutines.Dispatchers

@@ -63,13 +63,22 @@ class MarcacionesController {
             return confirmarReintento(existente, solicitud, usuario.getName());
         }
 
-        boolean faenaExiste = jdbc.sql("SELECT id FROM faenas WHERE id = :id")
-                .param("id", solicitud.faenaId())
+        // La salida conserva la faena de la entrada aunque la asignación haya terminado.
+        long fechaAsignacion = solicitud.tipo() == Tipo.ENTRADA
+                ? solicitud.fechaHora() : solicitud.jornada();
+        boolean faenaAsignada = jdbc.sql("""
+                SELECT COUNT(*) FROM asignaciones_faena
+                WHERE usuario_id = :usuario AND faena_id = :faena
+                  AND inicio <= :fecha AND (fin IS NULL OR fin > :fecha)
+                """)
+                .param("usuario", usuario.getName())
+                .param("faena", solicitud.faenaId())
+                .param("fecha", fechaAsignacion)
                 .query(Long.class)
-                .optional()
-                .isPresent();
-        if (!faenaExiste) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "La faena indicada no existe.");
+                .single() > 0;
+        if (!faenaAsignada) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "La faena no corresponde a una asignación del operario para esta jornada.");
         }
 
         int insertadas = jdbc.sql("""

@@ -92,34 +92,19 @@ class AsistenciaDAOTest {
         assertEquals("DEMO_BLE_GPS", primera.metodoRegistro)
 
         usuarioDAO.asignarFaena(usuario.id, 2)
+        baseDatos.faenaDAO().actualizarEstado(1, false)
         assertEquals(-1L, usuarioDAO.agregarUsuario(usuario.copy(nombreCompleto = "Duplicado")))
         assertEquals(usuario.nombreCompleto, usuarioDAO.obtenerUsuarioPorId(usuario.id)?.nombreCompleto)
-
-        try {
-            asistenciaDAO.registrarSiguienteMarcacion(usuario.id, 2000L, tipoEsperado = "SALIDA")
-            fail("La salida también requiere Bluetooth y GPS")
-        } catch (_: IllegalStateException) {
-        }
-        try {
-            asistenciaDAO.registrarSiguienteMarcacion(
-                usuario.id, 2000L, marcacionValidada = true, tipoEsperado = "SALIDA", faenaValidadaId = 2
-            )
-            fail("La salida se debe validar en la faena de entrada")
-        } catch (_: IllegalStateException) {
-        }
 
         // Segunda marcación: debe ser SALIDA.
         val segunda = asistenciaDAO.registrarSiguienteMarcacion(
             usuarioId = usuario.id,
             fechaHora = 2000L,
-            marcacionValidada = true,
-            faenaValidadaId = 1,
-            bluetoothSimulado = true,
             tipoEsperado = "SALIDA"
         )
 
         assertEquals("SALIDA", segunda.tipo)
-        assertEquals("DEMO_BLE_SIMULADO_GPS", segunda.metodoRegistro)
+        assertEquals("SALIDA", segunda.metodoRegistro)
         assertEquals(primera.asignacionId, segunda.asignacionId)
         assertEquals(primera.jornada, segunda.jornada)
 

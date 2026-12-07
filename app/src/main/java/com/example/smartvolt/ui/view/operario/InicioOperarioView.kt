@@ -141,8 +141,7 @@ fun InicioOperarioView(
 
                 1 -> AsistenciaOperarioView(
                     viewModel = asistenciaViewModel,
-                    faena = faenaAsignada,
-                    faenaDAO = baseDatos.faenaDAO()
+                    faena = faenaAsignada
                 )
 
                 2 -> HistorialOperarioView(

@@ -1,6 +1,7 @@
 package com.example.smartvolt.datos.local
 
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.smartvolt.datos.seguridad.GestorContrasenas
 
 internal object UsuariosIniciales {
 
