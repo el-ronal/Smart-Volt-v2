@@ -1,13 +1,13 @@
-package com.smartvolt.backend;
+package com.smartvolt.backend.controller;
 
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-class EstadoController {
+public class EstadoController {
     @GetMapping("/api/health")
-    Map<String, String> estado() {
+    public Map<String, String> estado() {
         return Map.of("status", "UP");
     }
 }

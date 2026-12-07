@@ -1,4 +1,4 @@
-package com.smartvolt.backend;
+package com.smartvolt.backend.config;
 
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
@@ -7,9 +7,10 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+/** Cuentas y faenas de demostración solo para el perfil local. */
 @Configuration
 @Profile("local & !postgres")
-class DatosLocales {
+public class DatosLocales {
 
     @Bean
     ApplicationRunner cargarDemostracion(JdbcClient jdbc, PasswordEncoder passwords) {
@@ -45,4 +46,3 @@ class DatosLocales {
                 .param("supervisor", supervisor).update();
     }
 }
-

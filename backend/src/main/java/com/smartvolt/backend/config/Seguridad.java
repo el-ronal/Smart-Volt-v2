@@ -1,5 +1,6 @@
-package com.smartvolt.backend;
+package com.smartvolt.backend.config;
 
+import com.smartvolt.backend.security.FiltroTokenBearer;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -18,15 +19,15 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 
 @Configuration
-class Seguridad {
+public class Seguridad {
 
     @Bean
-    SecurityFilterChain api(HttpSecurity http, SesionesEnvio sesiones) throws Exception {
+    SecurityFilterChain api(HttpSecurity http, FiltroTokenBearer tokens) throws Exception {
         return http
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(Customizer.withDefaults())
-                .addFilterBefore(sesiones.filtro(), BasicAuthenticationFilter.class)
+                .addFilterBefore(tokens, BasicAuthenticationFilter.class)
                 .authorizeHttpRequests(access -> access
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()

@@ -107,6 +107,21 @@ app/src/main/java/com/example/smartvolt/
 
 El flujo es **Vista (Compose) → ViewModel → Repositorio → DAO → Room**, con el estado de la interfaz expuesto mediante `StateFlow`.
 
+El backend Spring Boot está en `backend/` y separa las responsabilidades en paquetes pequeños:
+
+```text
+backend/src/main/java/com/smartvolt/backend/
+├── SmartVoltBackend.java
+├── config/       # Seguridad, Swagger y datos locales de demostración
+├── controller/   # Endpoints REST
+├── dto/          # JSON de entrada y salida
+├── repository/   # Consultas JDBC a PostgreSQL o H2
+├── security/     # Emisión y validación de tokens Bearer
+└── service/      # Reglas de negocio de directorio y asistencia
+```
+
+Los controladores traducen solicitudes HTTP; los servicios aplican las reglas; los repositorios ejecutan SQL con `JdbcClient`. El proyecto no usa JPA: mantiene SQL explícito para que el acceso a datos sea más fácil de seguir.
+
 ## 🗄️ Base de datos
 
 Room con **5 tablas** (versión actual: **1** de la nueva base local), esquema exportado en `app/schemas/`.
