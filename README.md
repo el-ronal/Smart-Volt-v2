@@ -223,6 +223,8 @@ Android usa Retrofit para comunicarse con Spring Boot. El directorio entrega usu
 | POST | `/api/marcaciones` | Registra o reintenta marcación mediante UUID |
 | GET | `/api/marcaciones` | Lista el historial del operario autenticado |
 
+Con el backend local activo, la documentación interactiva de Swagger está en [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html) y el esquema OpenAPI en `/v3/api-docs`. En Swagger, usa **Authorize** con una cuenta Basic para iniciar sesión o administrar datos. También puedes copiar el token `token` devuelto por `POST /api/sesion` y autorizarte con Bearer.
+
 La API rechaza entradas repetidas del mismo operario, jornada y tipo, aunque el teléfono genere otro UUID. El UUID permite reintentar la misma petición si se corta la conexión sin crear copias. La salida requiere una entrada previa de la misma jornada y faena. HTTP 409 indica duplicado o conflicto y 422 indica datos o asignación inválidos.
 
 ## Backend local

@@ -14,6 +14,9 @@ import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.regex.Pattern;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -26,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 @RestController
+@Tag(name = "Sesiones de sincronización", description = "Token de larga duración para enviar marcaciones pendientes.")
 class SesionesEnvio {
     private static final long DURACION_MS = Duration.ofDays(30).toMillis();
     private static final Pattern TOKEN = Pattern.compile("Bearer ([a-f0-9]{64})");
@@ -37,6 +41,8 @@ class SesionesEnvio {
     }
 
     @PostMapping("/api/sesiones-envio")
+    @Operation(summary = "Crear token de envío", description = "Entrega un token para sincronizar marcaciones guardadas sin conexión.")
+    @SecurityRequirement(name = "basicAuth")
     @Transactional
     ResponseEntity<Sesion> crear(Principal usuario) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())

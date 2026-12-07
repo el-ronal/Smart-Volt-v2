@@ -29,6 +29,7 @@ class Seguridad {
                 .addFilterBefore(sesiones.filtro(), BasicAuthenticationFilter.class)
                 .authorizeHttpRequests(access -> access
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/sesion").hasAnyRole("ADMINISTRADOR", "SUPERVISOR", "OPERARIO")
                         .requestMatchers(HttpMethod.GET, "/api/directorio").hasAnyRole("ADMINISTRADOR", "SUPERVISOR", "OPERARIO")

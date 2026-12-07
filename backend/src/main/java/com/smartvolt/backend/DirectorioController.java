@@ -5,6 +5,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.List;
@@ -20,6 +24,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
+@Tag(name = "Directorio y administración", description = "Usuarios, faenas y asignaciones del sistema.")
 class DirectorioController {
     private final JdbcClient jdbc;
     private final PasswordEncoder passwords;
@@ -32,6 +37,8 @@ class DirectorioController {
     }
 
     @PostMapping("/api/sesion")
+    @Operation(summary = "Iniciar sesión", description = "Usa autenticación Basic. Devuelve el directorio y un token Bearer.")
+    @SecurityRequirement(name = "basicAuth")
     @Transactional
     ResponseEntity<InicioSesion> iniciarSesion(Principal principal) {
         var directorio = directorio(principal.getName());
@@ -41,12 +48,16 @@ class DirectorioController {
     }
 
     @GetMapping("/api/directorio")
+    @Operation(summary = "Consultar directorio", description = "Entrega los usuarios y faenas visibles para la cuenta autenticada.")
+    @SecurityRequirements({@SecurityRequirement(name = "basicAuth"), @SecurityRequirement(name = "bearerAuth")})
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     Directorio consultar(Principal principal) {
         return directorio(principal.getName());
     }
 
     @GetMapping("/api/usuarios")
+    @Operation(summary = "Listar usuarios", description = "Disponible para administradores.")
+    @SecurityRequirements({@SecurityRequirement(name = "basicAuth"), @SecurityRequirement(name = "bearerAuth")})
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     List<UsuarioDirectorio> listarUsuarios(Principal principal) {
         exigirAdministrador(principal);
@@ -54,6 +65,8 @@ class DirectorioController {
     }
 
     @GetMapping("/api/faenas")
+    @Operation(summary = "Listar faenas", description = "Disponible para administradores.")
+    @SecurityRequirements({@SecurityRequirement(name = "basicAuth"), @SecurityRequirement(name = "bearerAuth")})
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     List<FaenaDirectorio> listarFaenas(Principal principal) {
         exigirAdministrador(principal);
@@ -61,6 +74,8 @@ class DirectorioController {
     }
 
     @PostMapping("/api/admin/usuarios")
+    @Operation(summary = "Crear usuario")
+    @SecurityRequirements({@SecurityRequirement(name = "basicAuth"), @SecurityRequirement(name = "bearerAuth")})
     @Transactional
     Directorio crearUsuario(@Valid @RequestBody UsuarioNuevo nuevo, Principal principal) {
         if (nuevo.clave().getBytes(StandardCharsets.UTF_8).length > 72) {
@@ -85,6 +100,8 @@ class DirectorioController {
     }
 
     @PutMapping("/api/admin/usuarios/{id}")
+    @Operation(summary = "Editar usuario")
+    @SecurityRequirements({@SecurityRequirement(name = "basicAuth"), @SecurityRequirement(name = "bearerAuth")})
     @Transactional
     Directorio editarUsuario(@PathVariable String id, @Valid @RequestBody DatosUsuario datos, Principal principal) {
         var actual = bloquearUsuario(id);
@@ -108,6 +125,8 @@ class DirectorioController {
     }
 
     @PutMapping("/api/admin/usuarios/{id}/estado")
+    @Operation(summary = "Activar o desactivar usuario")
+    @SecurityRequirements({@SecurityRequirement(name = "basicAuth"), @SecurityRequirement(name = "bearerAuth")})
     @Transactional
     Directorio estadoUsuario(@PathVariable String id, @Valid @RequestBody Estado estado, Principal principal) {
         var actual = bloquearUsuario(id);
@@ -123,6 +142,8 @@ class DirectorioController {
     }
 
     @DeleteMapping("/api/admin/usuarios/{id}")
+    @Operation(summary = "Archivar usuario", description = "Desactiva y conserva el historial relacionado.")
+    @SecurityRequirements({@SecurityRequirement(name = "basicAuth"), @SecurityRequirement(name = "bearerAuth")})
     @Transactional
     Directorio archivarUsuario(@PathVariable String id, Principal principal) {
         bloquearUsuario(id);
@@ -135,6 +156,8 @@ class DirectorioController {
     }
 
     @PutMapping("/api/admin/usuarios/{id}/faena")
+    @Operation(summary = "Asignar faena a operario")
+    @SecurityRequirements({@SecurityRequirement(name = "basicAuth"), @SecurityRequirement(name = "bearerAuth")})
     @Transactional
     Directorio asignarFaena(@PathVariable String id, @RequestBody AsignarFaena datos, Principal principal) {
         var operario = bloquearUsuario(id);
@@ -159,6 +182,8 @@ class DirectorioController {
     }
 
     @PostMapping("/api/admin/faenas")
+    @Operation(summary = "Crear faena")
+    @SecurityRequirements({@SecurityRequirement(name = "basicAuth"), @SecurityRequirement(name = "bearerAuth")})
     @Transactional
     Directorio crearFaena(@Valid @RequestBody FaenaNueva nueva, Principal principal) {
         validarCoordenadas(nueva.datos());
@@ -173,6 +198,8 @@ class DirectorioController {
     }
 
     @PutMapping("/api/admin/faenas/{id}")
+    @Operation(summary = "Editar faena")
+    @SecurityRequirements({@SecurityRequirement(name = "basicAuth"), @SecurityRequirement(name = "bearerAuth")})
     @Transactional
     Directorio editarFaena(@PathVariable long id, @Valid @RequestBody DatosFaena datos, Principal principal) {
         bloquearFaena(id);
@@ -186,6 +213,8 @@ class DirectorioController {
     }
 
     @DeleteMapping("/api/admin/faenas/{id}")
+    @Operation(summary = "Archivar faena", description = "Desactiva la faena y conserva las asistencias históricas.")
+    @SecurityRequirements({@SecurityRequirement(name = "basicAuth"), @SecurityRequirement(name = "bearerAuth")})
     @Transactional
     Directorio archivarFaena(@PathVariable long id, Principal principal) {
         bloquearFaena(id);
@@ -194,6 +223,8 @@ class DirectorioController {
     }
 
     @PutMapping("/api/admin/faenas/{id}/estado")
+    @Operation(summary = "Activar o desactivar faena")
+    @SecurityRequirements({@SecurityRequirement(name = "basicAuth"), @SecurityRequirement(name = "bearerAuth")})
     @Transactional
     Directorio estadoFaena(@PathVariable long id, @Valid @RequestBody Estado estado, Principal principal) {
         bloquearFaena(id);
