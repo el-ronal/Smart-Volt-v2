@@ -9,6 +9,7 @@ object Rutas {
     const val INICIO_OPERARIO = "inicio_operario"
     const val INICIO_SUPERVISOR = "inicio_supervisor"
     const val INICIO_ADMINISTRADOR = "inicio_administrador"
+    const val INICIO_PREVENCIONISTA = "inicio_prevencionista"
 
     // Secciones del operario
     const val ASISTENCIA_OPERARIO = "asistencia_operario"

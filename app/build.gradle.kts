@@ -1,11 +1,13 @@
 import java.net.URI
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 
     alias(libs.plugins.ksp) // agregar
-    alias(libs.plugins.room) // aplicar aquí el alias del plugin
+    alias(libs.plugins.room) // aplicar aquí el alias el plugin
+    id("jacoco")
 }
 
 val apiConfigurada = providers.gradleProperty("smartVoltApiUrl").orNull?.trim()?.trimEnd('/')?.let { url ->
@@ -37,6 +39,17 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val apiRelease = apiConfigurada?.takeIf { it.scheme == "https" }?.toASCIIString()
         buildConfigField("String", "ASISTENCIA_API_URL", "\"${apiRelease?.plus("/") ?: ""}\"")
+
+        val propiedadesLocales = Properties().apply {
+            val archivoLocal = rootProject.file("local.properties")
+            if (archivoLocal.exists()) {
+                archivoLocal.inputStream().use { load(it) }
+            }
+        }
+        val mapsApiKey = propiedadesLocales.getProperty("MAPS_API_KEY")
+            ?: System.getenv("MAPS_API_KEY")
+            ?: ""
+        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
     }
 
     buildTypes {
@@ -92,4 +105,44 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.androidx.navigation.compose)
+    implementation("com.google.maps.android:maps-compose:6.4.1")
+    implementation("com.google.android.gms:play-services-maps:19.0.0")
+    testImplementation("io.mockk:mockk:1.13.13")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+}
+
+jacoco {
+    toolVersion = "0.8.12"
+}
+
+tasks.register<JacocoReport>("jacocoTestReport") {
+    dependsOn("testDebugUnitTest")
+
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
+
+    val exclusiones = listOf(
+        "**/R.class",
+        "**/R$*.class",
+        "**/BuildConfig.*",
+        "**/Manifest*.*",
+        "**/*Test*.*",
+        "**/ui/**",
+        "**/modelo/**",
+        "**/datos/local/**",
+        "**/datos/remoto/**",
+        "**/MainActivity*"
+    )
+
+    val clasesKotlin = fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
+        exclude(exclusiones)
+    }
+
+    sourceDirectories.setFrom(files("$projectDir/src/main/java"))
+    classDirectories.setFrom(files(clasesKotlin))
+    executionData.setFrom(fileTree(layout.buildDirectory) {
+        include("jacoco/testDebugUnitTest.exec")
+    })
 }

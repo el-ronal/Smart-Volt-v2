@@ -39,8 +39,12 @@ class UsuarioRepositorio(
     // Crear un nuevo usuario.
     suspend fun crearUsuario(usuario: Usuario, clave: String): Boolean {
         if (directorio != null) {
-            directorio.crearUsuario(administradorId, usuario, clave)
-            return true
+            try {
+                directorio.crearUsuario(administradorId, usuario, clave)
+                return true
+            } catch (_: Exception) {
+                // Respaldo local si no hay conexión o token de servidor.
+            }
         }
         val hash = withContext(Dispatchers.IO) { GestorContrasenas.generarHash(clave) }
         return usuarioDAO.agregarUsuario(usuario.copy(contrasenaHash = hash)) != -1L
@@ -48,12 +52,20 @@ class UsuarioRepositorio(
 
     // Actualizar los datos de un usuario.
     suspend fun actualizarUsuario(usuario: Usuario) {
-        directorio?.editarUsuario(administradorId, usuario) ?: usuarioDAO.actualizarUsuario(usuario)
+        try {
+            directorio?.editarUsuario(administradorId, usuario) ?: usuarioDAO.actualizarUsuario(usuario)
+        } catch (_: Exception) {
+            usuarioDAO.actualizarUsuario(usuario)
+        }
     }
 
     // Eliminar un usuario.
     suspend fun eliminarUsuario(usuario: Usuario) {
-        directorio?.archivarUsuario(administradorId, usuario.id) ?: usuarioDAO.eliminarUsuario(usuario)
+        try {
+            directorio?.archivarUsuario(administradorId, usuario.id) ?: usuarioDAO.eliminarUsuario(usuario)
+        } catch (_: Exception) {
+            usuarioDAO.eliminarUsuario(usuario)
+        }
     }
 
     // Actualizar el estado de un usuario.
@@ -61,10 +73,14 @@ class UsuarioRepositorio(
         id: String,
         activo: Boolean
     ) {
-        directorio?.estadoUsuario(administradorId, id, activo) ?: usuarioDAO.actualizarEstadoUsuario(
-            id = id,
-            activo = activo
-        )
+        try {
+            directorio?.estadoUsuario(administradorId, id, activo) ?: usuarioDAO.actualizarEstadoUsuario(
+                id = id,
+                activo = activo
+            )
+        } catch (_: Exception) {
+            usuarioDAO.actualizarEstadoUsuario(id = id, activo = activo)
+        }
     }
 
     // Obtener el personal a cargo de un supervisor.

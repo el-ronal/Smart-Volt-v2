@@ -15,6 +15,7 @@ import com.example.smartvolt.ui.view.login.LoginView
 import com.example.smartvolt.ui.view.operario.InicioOperarioView
 import com.example.smartvolt.ui.view.supervisor.InicioSupervisorView
 import com.example.smartvolt.ui.view.administrador.InicioAdministradorView
+import com.example.smartvolt.ui.view.prevencionista.InicioPrevencionistaView
 import com.example.smartvolt.viewmodel.LoginViewModel
 
 @Composable
@@ -44,6 +45,7 @@ fun NavegacionPrincipal(
                         "OPERARIO" -> Rutas.INICIO_OPERARIO
                         "SUPERVISOR" -> Rutas.INICIO_SUPERVISOR
                         "ADMINISTRADOR" -> Rutas.INICIO_ADMINISTRADOR
+                        "PREVENCIONISTA" -> Rutas.INICIO_PREVENCIONISTA
                         else -> null
                     }
 
@@ -117,6 +119,24 @@ fun NavegacionPrincipal(
 
                     navController.navigate(Rutas.LOGIN) {
                         popUpTo(Rutas.INICIO_ADMINISTRADOR) {
+                            inclusive = true
+                        }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        // Inicio del prevencionista
+        composable(Rutas.INICIO_PREVENCIONISTA) {
+            val usuario = estadoLogin.usuarioLogeado ?: return@composable
+            InicioPrevencionistaView(
+                usuario = usuario,
+                onCerrarSesion = {
+                    loginViewModel.cerrarSesion()
+
+                    navController.navigate(Rutas.LOGIN) {
+                        popUpTo(Rutas.INICIO_PREVENCIONISTA) {
                             inclusive = true
                         }
                         launchSingleTop = true

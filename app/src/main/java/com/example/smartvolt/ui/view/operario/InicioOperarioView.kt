@@ -47,6 +47,7 @@ import com.example.smartvolt.ui.components.AccesosInicio
 import com.example.smartvolt.modelo.Faena
 import com.example.smartvolt.modelo.Usuario
 import com.example.smartvolt.ui.components.BienvenidaInicio
+import com.example.smartvolt.ui.components.MapaFaena
 import com.example.smartvolt.ui.components.PanelPrincipalView
 import com.example.smartvolt.ui.components.PerfilUsuarioView
 import com.example.smartvolt.viewmodel.AsistenciaViewModel
