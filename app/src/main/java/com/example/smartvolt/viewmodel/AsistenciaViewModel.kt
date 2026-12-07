@@ -48,7 +48,7 @@ class AsistenciaViewModel(
     }
 
     // Registrar la siguiente marcación mediante Room.
-    fun registrarMarcacion(entradaValidada: Boolean = false, tipoEsperado: String? = null) {
+    fun registrarMarcacion(marcacionValidada: Boolean = false, tipoEsperado: String? = null, faenaValidadaId: Long? = null, bluetoothSimulado: Boolean = false) {
 
         // Si ya existe una operación, ignorar la nueva pulsación.
         if (!bloqueoMarcacion.tryLock()) return
@@ -67,8 +67,10 @@ class AsistenciaViewModel(
                 val asistencia = repositorio.registrarSiguienteMarcacion(
                     usuarioId = usuarioId,
                     fechaHora = System.currentTimeMillis(),
-                    entradaValidada = entradaValidada,
-                    tipoEsperado = tipoEsperado
+                    marcacionValidada = marcacionValidada,
+                    tipoEsperado = tipoEsperado,
+                    faenaValidadaId = faenaValidadaId,
+                    bluetoothSimulado = bluetoothSimulado
                 )
 
                 _uiState.value = _uiState.value.copy(

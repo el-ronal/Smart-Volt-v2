@@ -8,18 +8,31 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.smartvolt.datos.local.dao.AsistenciaDAO
 import com.example.smartvolt.datos.local.dao.FaenaDAO
+import com.example.smartvolt.datos.local.dao.IncidenciaDAO
+import com.example.smartvolt.datos.local.dao.NotificacionDAO
+import com.example.smartvolt.datos.local.dao.RegistroActividadDAO
 import com.example.smartvolt.datos.local.dao.UsuarioDAO
+import com.example.smartvolt.modelo.AsignacionFaena
 import com.example.smartvolt.modelo.Asistencia
 import com.example.smartvolt.modelo.Faena
+import com.example.smartvolt.modelo.Incidencia
+import com.example.smartvolt.modelo.IncidenciaAsistencia
+import com.example.smartvolt.modelo.Notificacion
+import com.example.smartvolt.modelo.RegistroActividad
 import com.example.smartvolt.modelo.Usuario
 
 @Database(
     entities = [
         Usuario::class,
         Asistencia::class,
-        Faena::class
+        Faena::class,
+        AsignacionFaena::class,
+        IncidenciaAsistencia::class,
+        Notificacion::class,
+        Incidencia::class,
+        RegistroActividad::class
     ],
-    version = 8,
+    version = 2,
     exportSchema = true
 )
 abstract class AppDataBase : RoomDatabase() {
@@ -30,117 +43,95 @@ abstract class AppDataBase : RoomDatabase() {
 
     abstract fun faenaDAO(): FaenaDAO
 
+    abstract fun notificacionDAO(): NotificacionDAO
+
+    abstract fun incidenciaDAO(): IncidenciaDAO
+
+    abstract fun registroActividadDAO(): RegistroActividadDAO
+
     companion object {
 
         @Volatile
         private var INSTANCIA: AppDataBase? = null
 
-        private val MIGRACION_3_4 = object : Migration(3, 4) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                if (!tieneColumna(db, "usuarios", "supervisorId")) {
-                    db.execSQL("ALTER TABLE usuarios ADD COLUMN supervisorId TEXT DEFAULT NULL")
-                }
+        private val DATOS_INICIALES = object : Callback() {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                FaenasIniciales.insertar(db)
+                UsuariosIniciales.insertar(db)
             }
         }
 
-        private val MIGRACION_4_5 = object : Migration(4, 5) {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
-
-                db.execSQL("""
-                    CREATE TABLE IF NOT EXISTS faenas (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                        nombre TEXT NOT NULL,
-                        ubicacion TEXT NOT NULL,
-                        descripcion TEXT NOT NULL,
-                        fechaInicio TEXT NOT NULL,
-                        fechaTermino TEXT NOT NULL,
-                        activa INTEGER NOT NULL
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `notificaciones` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `destinatarioId` TEXT NOT NULL,
+                        `titulo` TEXT NOT NULL,
+                        `mensaje` TEXT NOT NULL,
+                        `fechaCreacion` INTEGER NOT NULL,
+                        `leida` INTEGER NOT NULL,
+                        `tipo` TEXT NOT NULL,
+                        FOREIGN KEY(`destinatarioId`) REFERENCES `usuarios`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
                     )
-                """.trimIndent())
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_notificaciones_destinatarioId` ON `notificaciones` (`destinatarioId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_notificaciones_leida` ON `notificaciones` (`leida`)")
 
-                if (!tieneColumna(db, "usuarios", "faenaId")) {
-                    db.execSQL("ALTER TABLE usuarios ADD COLUMN faenaId INTEGER DEFAULT NULL")
-                }
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `incidencias_seguridad` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `faenaId` INTEGER NOT NULL,
+                        `reportadaPor` TEXT NOT NULL,
+                        `titulo` TEXT NOT NULL,
+                        `descripcion` TEXT NOT NULL,
+                        `gravedad` TEXT NOT NULL,
+                        `estado` TEXT NOT NULL,
+                        `fechaCreacion` INTEGER NOT NULL,
+                        `latitud` REAL,
+                        `longitud` REAL,
+                        FOREIGN KEY(`faenaId`) REFERENCES `faenas`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                        FOREIGN KEY(`reportadaPor`) REFERENCES `usuarios`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_incidencias_seguridad_faenaId` ON `incidencias_seguridad` (`faenaId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_incidencias_seguridad_reportadaPor` ON `incidencias_seguridad` (`reportadaPor`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_incidencias_seguridad_estado` ON `incidencias_seguridad` (`estado`)")
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `registros_actividad` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `usuarioId` TEXT NOT NULL,
+                        `accion` TEXT NOT NULL,
+                        `entidad` TEXT NOT NULL,
+                        `entidadId` TEXT NOT NULL,
+                        `fechaHora` INTEGER NOT NULL,
+                        `detalle` TEXT NOT NULL,
+                        FOREIGN KEY(`usuarioId`) REFERENCES `usuarios`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_registros_actividad_usuarioId` ON `registros_actividad` (`usuarioId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_registros_actividad_entidad` ON `registros_actividad` (`entidad`)")
             }
-        }
-
-        private fun tieneColumna(db: SupportSQLiteDatabase, tabla: String, columna: String): Boolean {
-            db.query("PRAGMA table_info($tabla)").use { cursor ->
-                while (cursor.moveToNext()) {
-                    if (cursor.getString(1) == columna) return true
-                }
-            }
-            return false
-        }
-
-        // Master utilizaba la versión 5. Agregamos coordenadas y la marca DEMO sin borrar datos.
-        private val MIGRACION_5_8 = object : Migration(5, 8) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE faenas ADD COLUMN latitud REAL")
-                db.execSQL("ALTER TABLE faenas ADD COLUMN longitud REAL")
-                db.execSQL("ALTER TABLE asistencias ADD COLUMN metodoRegistro TEXT NOT NULL DEFAULT 'LEGADO'")
-            }
-        }
-
-        // Compatibilidad con instalaciones anteriores de desarrollo (esquemas 6 y 7).
-        private val MIGRACION_6_8 = object : Migration(6, 8) {
-            override fun migrate(db: SupportSQLiteDatabase) = reconstruirTablas(db, false)
-        }
-        private val MIGRACION_7_8 = object : Migration(7, 8) {
-            override fun migrate(db: SupportSQLiteDatabase) = reconstruirTablas(db, true)
-        }
-
-        private fun reconstruirTablas(db: SupportSQLiteDatabase, tieneMetodo: Boolean) {
-            // Esquemas antiguos tienen columnas adicionales incompatibles con master.
-            db.execSQL("""CREATE TABLE faenas_nuevas (
-                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                nombre TEXT NOT NULL, ubicacion TEXT NOT NULL, descripcion TEXT NOT NULL,
-                fechaInicio TEXT NOT NULL, fechaTermino TEXT NOT NULL, activa INTEGER NOT NULL,
-                latitud REAL, longitud REAL
-            )""".trimIndent())
-            db.execSQL("""INSERT INTO faenas_nuevas
-                (id,nombre,ubicacion,descripcion,fechaInicio,fechaTermino,activa,latitud,longitud)
-                SELECT id,nombre,ubicacion,descripcion,fechaInicio,fechaTermino,activa,latitud,longitud
-                FROM faenas""".trimIndent())
-            db.execSQL("DROP TABLE faenas")
-            db.execSQL("ALTER TABLE faenas_nuevas RENAME TO faenas")
-
-            db.execSQL("""CREATE TABLE asistencias_nuevas (
-                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                usuarioId TEXT NOT NULL, fechaHora INTEGER NOT NULL, tipo TEXT NOT NULL,
-                metodoRegistro TEXT NOT NULL DEFAULT 'LEGADO',
-                FOREIGN KEY(usuarioId) REFERENCES usuarios(id)
-                ON UPDATE NO ACTION ON DELETE CASCADE
-            )""".trimIndent())
-            val origenMetodo = if (tieneMetodo) "metodoRegistro" else "'LEGADO'"
-            db.execSQL("""INSERT INTO asistencias_nuevas
-                (id,usuarioId,fechaHora,tipo,metodoRegistro)
-                SELECT id,usuarioId,fechaHora,tipo,$origenMetodo FROM asistencias""".trimIndent())
-            db.execSQL("DROP TABLE asistencias")
-            db.execSQL("ALTER TABLE asistencias_nuevas RENAME TO asistencias")
-            db.execSQL("CREATE INDEX index_asistencias_usuarioId ON asistencias (usuarioId)")
-            // Otros metadatos demo de versiones anteriores no forman parte de master.
         }
 
         fun obtenerBaseDatos(context: Context): AppDataBase {
             return INSTANCIA ?: synchronized(this) {
-
-                val instancia = Room.databaseBuilder(
+                INSTANCIA ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDataBase::class.java,
-                    "asistencia_faena_db"
+                    "smart_volt_local.db"
                 )
-                    .addMigrations(
-                        MIGRACION_3_4,
-                        MIGRACION_4_5,
-                        MIGRACION_5_8,
-                        MIGRACION_6_8,
-                        MIGRACION_7_8
-                    )
+                    .addMigrations(MIGRATION_1_2)
+                    .addCallback(DATOS_INICIALES)
                     .build()
-
-                INSTANCIA = instancia
-                instancia
+                    .also { INSTANCIA = it }
             }
         }
     }

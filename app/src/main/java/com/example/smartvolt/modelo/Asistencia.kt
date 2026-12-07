@@ -17,7 +17,8 @@ import androidx.room.PrimaryKey
         )
     ],
     indices = [
-        Index(value = ["usuarioId"])
+        Index(value = ["usuarioId"]),
+        Index(value = ["uuid"], unique = true)
     ]
 )
 data class Asistencia(
@@ -31,5 +32,10 @@ data class Asistencia(
     val tipo: String,
     // Las marcaciones de este prototipo no certifican la presencia de una baliza real.
     @ColumnInfo(defaultValue = "'LEGADO'")
-    val metodoRegistro: String = "LEGADO"
+    val metodoRegistro: String = "LEGADO",
+    val asignacionId: Long? = null,
+    val uuid: String? = null,
+    val jornada: Long? = null,
+    @ColumnInfo(defaultValue = "'LEGADO'")
+    val estadoSincronizacion: String = "LEGADO"
 )

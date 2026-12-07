@@ -1,6 +1,5 @@
 package com.example.smartvolt.ui.view.operario
 
-import com.example.smartvolt.ui.theme.VerdeVolt
 import com.example.smartvolt.ui.theme.VerdePrincipal
 import com.example.smartvolt.ui.theme.TextoSecundario
 import com.example.smartvolt.ui.theme.Borde
@@ -12,19 +11,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -38,7 +35,8 @@ import java.util.Locale
 @Composable
 fun AsistenciaOperarioView(
     viewModel: AsistenciaViewModel,
-    faena: Faena?
+    faena: Faena?,
+    faenaSalida: Faena? = faena
 ) {
 
     val estado by viewModel.uiState.collectAsState()
@@ -51,12 +49,6 @@ fun AsistenciaOperarioView(
         ultimaAsistencia == null -> "SIN REGISTRO"
         jornadaIniciada -> "JORNADA EN CURSO"
         else -> "JORNADA FINALIZADA"
-    }
-
-    val textoBoton = if (jornadaIniciada) {
-        "Registrar salida"
-    } else {
-        "Registrar entrada"
     }
 
     val colorEstado = when {
@@ -173,31 +165,37 @@ fun AsistenciaOperarioView(
                     }
                 }
 
-                // Entrada: Bluetooth + baliza DEMO + GPS fresco. Salida: sin validación.
-                if (!jornadaIniciada) {
-                    ValidacionEntradaView(
-                        faena = faena,
-                        ocupado = estado.cargando,
-                        onValidada = {
-                            viewModel.registrarMarcacion(entradaValidada = true, tipoEsperado = "ENTRADA")
-                        }
-                    )
-                } else {
-                    Button(
-                        onClick = { viewModel.registrarMarcacion(tipoEsperado = "SALIDA") },
-                        modifier = Modifier.fillMaxWidth().height(54.dp),
-                        enabled = !estado.cargando,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = VerdePrincipal,
-                            contentColor = Color.White
+                if (jornadaIniciada) {
+                    key(ultimaAsistencia?.id, faenaSalida) {
+                        ValidacionEntradaView(
+                            faena = faenaSalida,
+                            tipoMarcacion = "SALIDA",
+                            ocupado = estado.cargando,
+                            onValidada = { bluetoothSimulado ->
+                                viewModel.registrarMarcacion(
+                                    marcacionValidada = true,
+                                    tipoEsperado = "SALIDA",
+                                    faenaValidadaId = faenaSalida?.id,
+                                    bluetoothSimulado = bluetoothSimulado
+                                )
+                            }
                         )
-                    ) {
-                        if (estado.cargando) {
-                            CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Color.White)
-                        } else {
-                            Text(textoBoton, style = MaterialTheme.typography.titleSmall)
-                        }
+                    }
+                } else {
+                    key(ultimaAsistencia?.id, faena) {
+                        ValidacionEntradaView(
+                            faena = faena,
+                            tipoMarcacion = "ENTRADA",
+                            ocupado = estado.cargando,
+                            onValidada = { bluetoothSimulado ->
+                                viewModel.registrarMarcacion(
+                                    marcacionValidada = true,
+                                    tipoEsperado = "ENTRADA",
+                                    faenaValidadaId = faena?.id,
+                                    bluetoothSimulado = bluetoothSimulado
+                                )
+                            }
+                        )
                     }
                 }
 
@@ -337,8 +335,17 @@ private fun TarjetaMarcacion(
                     color = TextoSecundario
                 )
                 if (asistencia.metodoRegistro.startsWith("DEMO")) {
-                    Text("Bluetooth simulado · GPS real", color = TextoSecundario,
-                        style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        if (asistencia.metodoRegistro == "SALIDA") {
+                            "Cierre de jornada"
+                        } else if (asistencia.metodoRegistro == "DEMO_BLE_SIMULADO_GPS") {
+                            "Bluetooth simulado · GPS validado"
+                        } else {
+                            "Baliza de demostración · GPS validado"
+                        },
+                        color = TextoSecundario,
+                        style = MaterialTheme.typography.labelSmall
+                    )
                 }
             }
 

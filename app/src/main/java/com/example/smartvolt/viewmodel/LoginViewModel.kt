@@ -3,13 +3,18 @@ package com.example.smartvolt.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.smartvolt.datos.local.dao.UsuarioDAO
+import com.example.smartvolt.datos.remoto.DirectorioRemoto
+import com.example.smartvolt.datos.remoto.ErrorDirectorio
 import com.example.smartvolt.datos.seguridad.GestorContrasenas
 import com.example.smartvolt.modelo.Usuario
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class LoginUiState(
     val id: String = "",
@@ -20,7 +25,8 @@ data class LoginUiState(
 )
 
 class LoginViewModel(
-    private val usuarioDAO: UsuarioDAO
+    private val usuarioDAO: UsuarioDAO,
+    private val directorio: DirectorioRemoto?
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -36,14 +42,7 @@ class LoginViewModel(
     }
 
     fun onPasswordChanged(nuevoPassword: String) {
-        if (nuevoPassword.length <= 6 && nuevoPassword.all { it.isDigit() }) {
-            _uiState.update {
-                it.copy(
-                    password = nuevoPassword,
-                    mensajeError = null
-                )
-            }
-        }
+        _uiState.update { it.copy(password = nuevoPassword, mensajeError = null) }
     }
 
     fun validarYIngresar(onExito: (Usuario) -> Unit) {
@@ -72,19 +71,17 @@ class LoginViewModel(
             }
 
             try {
-                val usuario = usuarioDAO.obtenerUsuarioPorId(idActual)
-
-                if (
-                    usuario != null &&
-                    usuario.activo &&
-                    GestorContrasenas.verificar(
-                        passwordActual,
-                        usuario.contrasenaHash
-                    )
-                ) {
+                val usuario = directorio?.iniciarSesion(idActual, passwordActual)
+                    ?: usuarioDAO.obtenerUsuarioPorId(idActual)?.takeIf { candidato ->
+                        candidato.activo && withContext(Dispatchers.IO) {
+                            GestorContrasenas.verificar(passwordActual, candidato.contrasenaHash)
+                        }
+                    }
+                if (usuario != null) {
                     _uiState.update {
                         it.copy(
                             cargando = false,
+                            password = "",
                             usuarioLogeado = usuario
                         )
                     }
@@ -100,6 +97,10 @@ class LoginViewModel(
                     }
                 }
 
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ErrorDirectorio) {
+                _uiState.update { it.copy(cargando = false, mensajeError = e.message) }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
