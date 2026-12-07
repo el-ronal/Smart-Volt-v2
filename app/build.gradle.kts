@@ -25,6 +25,32 @@ android {
         version = release(37)
     }
 
+    val propiedadesLocales = Properties().apply {
+        val archivoLocal = rootProject.file("local.properties")
+        if (archivoLocal.exists()) {
+            archivoLocal.inputStream().use { load(it) }
+        }
+    }
+
+    fun leerPropiedad(clave: String): String? =
+        (propiedadesLocales.getProperty(clave) ?: System.getenv(clave))?.trim()?.takeIf { it.isNotEmpty() }
+
+    val storeFileProp = leerPropiedad("STORE_FILE")
+    val storePasswordProp = leerPropiedad("STORE_PASSWORD")
+    val keyAliasProp = leerPropiedad("KEY_ALIAS")
+    val keyPasswordProp = leerPropiedad("KEY_PASSWORD")
+
+    signingConfigs {
+        if (storeFileProp != null && storePasswordProp != null && keyAliasProp != null && keyPasswordProp != null) {
+            create("release") {
+                storeFile = rootProject.file(storeFileProp)
+                storePassword = storePasswordProp
+                keyAlias = keyAliasProp
+                keyPassword = keyPasswordProp
+            }
+        }
+    }
+
     // --- BLOQUE OBLIGATORIO PARA EL PLUGIN DE ROOM ---
     room {
         schemaDirectory("$projectDir/schemas")
@@ -40,12 +66,6 @@ android {
         val apiRelease = apiConfigurada?.takeIf { it.scheme == "https" }?.toASCIIString()
         buildConfigField("String", "ASISTENCIA_API_URL", "\"${apiRelease?.plus("/") ?: ""}\"")
 
-        val propiedadesLocales = Properties().apply {
-            val archivoLocal = rootProject.file("local.properties")
-            if (archivoLocal.exists()) {
-                archivoLocal.inputStream().use { load(it) }
-            }
-        }
         val railwayUrl = (providers.gradleProperty("smartVoltRailwayUrl").orNull
             ?: propiedadesLocales.getProperty("smartVoltRailwayUrl")).orEmpty().trim().trimEnd('/')
         if (railwayUrl.isNotEmpty()) {
@@ -55,11 +75,6 @@ android {
         }
         val railwayBase = if (railwayUrl.isEmpty()) "" else "$railwayUrl/"
         buildConfigField("String", "RAILWAY_API_URL", "\"$railwayBase\"")
-
-        val mapsApiKey = propiedadesLocales.getProperty("MAPS_API_KEY")
-            ?: System.getenv("MAPS_API_KEY")
-            ?: ""
-        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
     }
 
     buildTypes {
@@ -68,6 +83,7 @@ android {
             buildConfigField("String", "ASISTENCIA_API_URL", "\"$apiDebug/\"")
         }
         release {
+            signingConfig = signingConfigs.findByName("release")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -115,8 +131,7 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation(libs.androidx.navigation.compose)
-    implementation("com.google.maps.android:maps-compose:6.4.1")
-    implementation("com.google.android.gms:play-services-maps:19.0.0")
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
     testImplementation("io.mockk:mockk:1.13.13")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
 }
