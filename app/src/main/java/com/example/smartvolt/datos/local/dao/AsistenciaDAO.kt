@@ -47,6 +47,12 @@ interface AsistenciaDAO {
     suspend fun actualizarResultadoEnvio(id: Long, estado: String)
 
     @Query("""
+        UPDATE asistencias SET estadoSincronizacion = 'PENDIENTE'
+        WHERE usuarioId = :usuarioId AND estadoSincronizacion = 'REVISAR_FAENA'
+    """)
+    suspend fun prepararReintentoFaenas(usuarioId: String): Int
+
+    @Query("""
         SELECT * FROM asistencias
         WHERE usuarioId = :usuarioId
         ORDER BY fechaHora DESC, id DESC

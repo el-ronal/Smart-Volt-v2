@@ -36,8 +36,10 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.smartvolt.datos.local.AppDataBase
+import com.example.smartvolt.datos.remoto.SincronizacionAsistencia
 import com.example.smartvolt.modelo.Asistencia
 import com.example.smartvolt.modelo.IncidenciaAsistencia
 import com.example.smartvolt.ui.theme.Blanco
@@ -62,6 +64,8 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun HistorialOperarioView(viewModel: AsistenciaViewModel, baseDatos: AppDataBase, usuarioId: String) {
+    val contexto = LocalContext.current
+    val scope = rememberCoroutineScope()
     val estado by viewModel.uiState.collectAsState()
     val dao = baseDatos.asistenciaDAO()
     val incidencias by remember(dao, usuarioId) { dao.listarIncidencias(usuarioId) }
@@ -99,10 +103,31 @@ fun HistorialOperarioView(viewModel: AsistenciaViewModel, baseDatos: AppDataBase
         val pendientes = estado.historial.count { it.estadoSincronizacion == "PENDIENTE" }
         val sincronizadas = estado.historial.count { it.estadoSincronizacion == "SINCRONIZADO" }
         val porRevisar = estado.historial.count { it.estadoSincronizacion.startsWith("REVISAR_") }
+        val revisarFaena = estado.historial.count { it.estadoSincronizacion == "REVISAR_FAENA" }
         if (pendientes + sincronizadas + porRevisar > 0) {
             Text(
                 "Sincronizadas: $sincronizadas · Pendientes: $pendientes · Por revisar: $porRevisar",
                 color = TextoPrincipal,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+        if (pendientes > 0 || revisarFaena > 0) {
+            Button(
+                onClick = {
+                    scope.launch {
+                        dao.prepararReintentoFaenas(usuarioId)
+                        SincronizacionAsistencia.sincronizarAhora(contexto.applicationContext)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Sincronizar ahora (${pendientes + revisarFaena})")
+            }
+        }
+        if (porRevisar > 0) {
+            Text(
+                "El reintento vuelve a enviar las marcaciones rechazadas por faena. El administrador debe confirmar primero que la faena exista y esté asignada al operario en el servidor.",
+                color = EstadoError,
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -201,7 +226,7 @@ fun HistorialOperarioView(viewModel: AsistenciaViewModel, baseDatos: AppDataBase
                         val estadoEnvio = when (marca.estadoSincronizacion) {
                             "SINCRONIZADO" -> "Sincronizada"
                             "PENDIENTE" -> "Guardada localmente · Pendiente de envío"
-                            "REVISAR_FAENA" -> "Por revisar · Faena sin registrar en el servidor"
+                            "REVISAR_FAENA" -> "Por revisar · La faena no está registrada o asignada al operario en el servidor"
                             "REVISAR_CONFLICTO" -> "Por revisar · El servidor tiene datos distintos para esta marcación"
                             "REVISAR_DATOS" -> "Por revisar · Datos de marcación incompletos o inválidos"
                             "REVISAR_CONFIRMACION" -> "Por revisar · La confirmación del servidor no coincide"

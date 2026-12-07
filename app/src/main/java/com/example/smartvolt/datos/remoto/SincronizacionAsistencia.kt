@@ -35,4 +35,13 @@ internal object SincronizacionAsistencia {
         )
     }
 
+    fun sincronizarAhora(context: Context) {
+        if (BuildConfig.ASISTENCIA_API_URL.isEmpty()) return
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "smartvolt-sincronizar-marcaciones",
+            ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<EnviarMarcacionesWorker>().setConstraints(conConexion).build()
+        )
+    }
+
 }
